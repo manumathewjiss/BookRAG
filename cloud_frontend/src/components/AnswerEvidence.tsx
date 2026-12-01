@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { CitationPanel } from "@/components/CitationPanel";
 import { PdfViewer } from "@/components/PdfViewer";
 import { getClient } from "@/lib/api";
@@ -20,6 +20,14 @@ export function AnswerEvidence({ documentId, turnId }: { documentId: string; tur
   const [selected, setSelected] = useState<Citation | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState("");
+  const pdfColumnRef = useRef<HTMLDivElement>(null);
+
+  function showCitation(citation: Citation) {
+    setSelected(citation);
+    if (window.matchMedia("(max-width: 1050px)").matches) {
+      requestAnimationFrame(() => pdfColumnRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+    }
+  }
 
   useEffect(() => {
     if (!session) return;
@@ -53,9 +61,9 @@ export function AnswerEvidence({ documentId, turnId }: { documentId: string; tur
       <div className="evidence-workspace">
         <section className="evidence-citations" aria-label="Cited passages">
           <div className="section-heading"><h2>Cited passages</h2><span>{turn.answer.citations.length} from {doc?.title || "this PDF"}</span></div>
-          <CitationPanel answer={turn.answer} question={turn.question} filename={doc?.filename || "document.pdf"} selected={selected} onSelect={setSelected} />
+          <CitationPanel answer={turn.answer} question={turn.question} filename={doc?.filename || "document.pdf"} selected={selected} onSelect={showCitation} />
         </section>
-        <div className="evidence-pdf-column">
+        <div className="evidence-pdf-column" ref={pdfColumnRef}>
           {selected ? <div className="pdf-panel"><PdfViewer documentId={documentId} filename={doc?.filename || "document.pdf"} page={selected.pdf_page} client={client} large /></div> : <p className="empty">This answer has no cited PDF page to display.</p>}
         </div>
       </div>
