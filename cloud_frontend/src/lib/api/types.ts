@@ -19,6 +19,8 @@ export interface Document {
   updated_at: string;
 }
 
+export type UploadedDocument = Document & { already_exists?: boolean };
+
 export interface Citation {
   passage_id: string;
   pdf_page: number;
@@ -122,7 +124,7 @@ export interface BookragClient {
   listDocuments(): Promise<Document[]>;
   getDocument(id: string): Promise<Document>;
   getPdf(id: string): Promise<ArrayBuffer>;
-  uploadDocument(file: File, title?: string): Promise<Document>;
+  uploadDocument(file: File, title?: string): Promise<UploadedDocument>;
   deleteDocument(id: string): Promise<void>;
   prepareQuestion(documentId: string, question: string, language: AnswerLanguage): Promise<QuestionPreview>;
   transcribeQuestion(documentId: string, audio: File, language: AnswerLanguage): Promise<VoiceTranscript>;

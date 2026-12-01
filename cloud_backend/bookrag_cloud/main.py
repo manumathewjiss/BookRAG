@@ -16,7 +16,7 @@ from .config import settings
 from .answer_language import AnswerLanguage, LANGUAGE_NAMES, REFUSALS, answer_pipeline_version, script_language
 from .providers import HostedModels, ProviderError, ProviderUncertainCharge
 from .question_match import canonicalize_question, question_signature
-from .repository import AnswerBusy, Repository, UsageLimitReached
+from .repository import AnswerBusy, DuplicateDocument, Repository, UsageLimitReached
 from .retrieval import bm25_top, fuse
 from .schemas import Answer, ChatRequest, Citation, Document, Timings, Usage, QuestionPreviewRequest, QuestionPreview
 from .question_preview import sign_preview, verify_preview
@@ -183,12 +183,10 @@ def me(owner: UUID = Depends(verify_access_token), repo: Repository = Depends(ge
 
 
 @app.post("/api/v1/documents", status_code=202)
-async def upload_document(file: UploadFile = File(...), title: str | None = Form(None),
+async def upload_document(response: Response, file: UploadFile = File(...), title: str | None = Form(None),
                           owner: UUID = Depends(verify_access_token), repo: Repository = Depends(get_repo),
                           storage: PrivateStorage = Depends(get_storage)):
     cfg = settings()
-    if repo.count_today(owner, "upload") >= cfg.daily_upload_limit:
-        raise HTTPException(429, "Daily PDF upload limit reached")
     name = (file.filename or "document.pdf").split("/")[-1].split("\\")[-1]
     name = "".join(ch for ch in name if ch.isprintable()).strip()[:255]
     if not name.lower().endswith(".pdf"):
@@ -198,6 +196,13 @@ async def upload_document(file: UploadFile = File(...), title: str | None = Form
         raise HTTPException(413, "PDF is too large")
     if not data.startswith(b"%PDF-"):
         raise HTTPException(400, "File is not a valid PDF")
+    digest = hashlib.sha256(data).hexdigest()
+    existing = repo.find_active_document_by_digest(owner, digest)
+    if existing:
+        response.status_code = 200
+        return {"document": Document.model_validate(existing), "already_exists": True}
+    if repo.count_today(owner, "upload") >= cfg.daily_upload_limit:
+        raise HTTPException(429, "Daily PDF upload limit reached")
     document_id = uuid4()
     path = f"{owner}/{document_id}/source.pdf"
     safe_title = "".join(ch for ch in (title or name[:-4]) if ch.isprintable()).strip()[:180]
@@ -206,7 +211,7 @@ async def upload_document(file: UploadFile = File(...), title: str | None = Form
     try:
         storage.upload(path, data)
         row = repo.create_document(owner, document_id, safe_title, name[:255], path,
-                                   hashlib.sha256(data).hexdigest(), cfg.daily_upload_limit)
+                                   digest, cfg.daily_upload_limit)
     except StorageError:
         raise HTTPException(503, "PDF storage is temporarily unavailable") from None
     except UsageLimitReached:
@@ -215,6 +220,13 @@ async def upload_document(file: UploadFile = File(...), title: str | None = Form
         except StorageError:
             pass
         raise HTTPException(429, "Daily PDF upload limit reached") from None
+    except DuplicateDocument as duplicate:
+        try:
+            storage.delete(path)
+        except StorageError:
+            pass
+        response.status_code = 200
+        return {"document": Document.model_validate(duplicate.document), "already_exists": True}
     except Exception:
         try:
             storage.delete(path)

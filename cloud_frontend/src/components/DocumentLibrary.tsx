@@ -65,6 +65,7 @@ export function DocumentLibrary() {
       const created = await client.uploadDocument(file);
       await refresh();
       setSelected(created.id);
+      if (created.already_exists) return "This PDF is already in your library. Opened the existing book.";
     } catch (err) {
       throw new Error(await guard(err));
     }

@@ -12,7 +12,7 @@ Base path: `/api/v1`. JSON uses UTF-8. This contract is for the Next.js frontend
 | --- | --- | --- |
 | `GET /api/v1/health` | none | `{ "status": "ok" }` |
 | `GET /api/v1/me` | Bearer token | `{ "user_id": "uuid", "daily_questions_used": 0, "daily_uploads_used": 0 }` |
-| `POST /api/v1/documents` | `multipart/form-data`, field `file` (PDF), optional `title`; maximum configured bytes | 202 `{ "document": Document }` |
+| `POST /api/v1/documents` | `multipart/form-data`, field `file` (PDF), optional `title`; maximum configured bytes | 202 `{ "document": Document }` for a new PDF; 200 `{ "document": Document, "already_exists": true }` when the same user already has an active PDF with identical bytes. A duplicate does not consume an upload slot. |
 | `GET /api/v1/documents` | Bearer token | `{ "documents": [Document] }` |
 | `GET /api/v1/documents/{document_id}` | Bearer token | `{ "document": Document }` |
 | `GET /api/v1/documents/{document_id}/pdf` | Bearer token | `application/pdf` bytes, private/no-store; 404 for another user's or deleted file |

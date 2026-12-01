@@ -171,7 +171,8 @@ export function createLiveClient(getToken: AccessTokenProvider): BookragClient {
       if (title) form.append("title", title);
       const { status, body } = await request("/api/v1/documents", { method: "POST", body: form });
       if (status !== 202 && status !== 200) throw parseApiError(status, body);
-      return assertDocument((body as { document: unknown }).document);
+      const payload = body as { document: unknown; already_exists?: boolean };
+      return { ...assertDocument(payload.document), already_exists: payload.already_exists === true };
     },
     async deleteDocument(id: string) {
       const { status, body } = await request(`/api/v1/documents/${encodeURIComponent(id)}`, {

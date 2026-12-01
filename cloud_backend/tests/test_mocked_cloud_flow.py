@@ -48,6 +48,10 @@ class MemoryRepository:
         self.jobs[doc] = {"document_id": doc, "status": "queued", "attempts": 0}
         return row
 
+    def find_active_document_by_digest(self, owner, digest):
+        return next((row for row in self.docs.values() if row["owner_id"] == owner
+                     and row["sha256"] == digest and row["status"] in ("queued", "processing", "ready")), None)
+
     def list_documents(self, owner):
         return [row for row in self.docs.values() if row["owner_id"] == owner and row["status"] != "deleted"]
 
