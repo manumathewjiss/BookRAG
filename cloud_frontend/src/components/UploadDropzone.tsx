@@ -6,9 +6,11 @@ import { looksLikePdf, validatePdfFile } from "@/lib/pdf/validate";
 export function UploadDropzone({
   disabled,
   onFile,
+  compact = false,
 }: {
   disabled?: boolean;
   onFile: (file: File) => Promise<void> | void;
+  compact?: boolean;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
@@ -43,6 +45,26 @@ export function UploadDropzone({
     [busy, disabled, onFile],
   );
 
+  const input = (
+    <input
+      ref={inputRef}
+      type="file"
+      accept="application/pdf,.pdf"
+      disabled={disabled || busy}
+      onChange={(e) => void handle(e.target.files?.[0])}
+    />
+  );
+
+  if (compact) return (
+    <div className="compact-upload">
+      <button type="button" className="ghost" disabled={disabled || busy} onClick={() => inputRef.current?.click()}>
+        <span aria-hidden="true">＋</span> {busy ? "Uploading…" : "Add PDF"}
+      </button>
+      {input}
+      <span className="compact-upload-status" role="status">{message}</span>
+    </div>
+  );
+
   return (
     <div
       className={`dropzone ${over ? "over" : ""}`}
@@ -71,13 +93,7 @@ export function UploadDropzone({
       <p style={{ fontSize: "0.82rem", marginBottom: 0 }}>
         PDF only, 25 MB max. Scanned image-only pages may index poorly.
       </p>
-      <input
-        ref={inputRef}
-        type="file"
-        accept="application/pdf,.pdf"
-        disabled={disabled || busy}
-        onChange={(e) => void handle(e.target.files?.[0])}
-      />
+      {input}
       <p className="status" aria-live="polite">
         {message}
       </p>

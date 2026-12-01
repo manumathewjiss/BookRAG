@@ -100,11 +100,14 @@ export function DocumentLibrary() {
 
       {error ? <p className="error-card" role="alert">{error}</p> : null}
 
-      {docs.length > 0 ? <div className="library-book-picker">
-        <label htmlFor="library-book-select">Select a book <span>({docs.length})</span></label>
-        <select id="library-book-select" value={selectedDoc?.id || ""} onChange={(event) => setSelected(event.target.value)}>
-          {docs.map((doc) => <option value={doc.id} key={doc.id}>{doc.title}{doc.is_sample ? " · Demo PDF" : ""} — {doc.status}</option>)}
-        </select>
+      {docs.length > 0 ? <div className="library-book-toolbar">
+        <div className="library-book-picker">
+          <label htmlFor="library-book-select">Select a book <span>({docs.length})</span></label>
+          <select id="library-book-select" value={selectedDoc?.id || ""} onChange={(event) => setSelected(event.target.value)}>
+            {docs.map((doc) => <option value={doc.id} key={doc.id}>{doc.title}{doc.is_sample ? " · Demo PDF" : ""} — {doc.status}</option>)}
+          </select>
+        </div>
+        <UploadDropzone onFile={onUpload} compact />
       </div> : null}
 
       {loading ? <p className="status pulse">Loading documents…</p> : null}
@@ -164,17 +167,6 @@ export function DocumentLibrary() {
             <StatusBadge status={selectedDoc.status} />
             {selectedDoc.status === "ready" ? <Link className="primary" href={`/chat/${selectedDoc.id}`}>Ask a question <span aria-hidden="true">→</span></Link> : null}
           </div>
-        </section>
-      ) : null}
-
-      {!loading && docs.length > 0 ? (
-        <section className="library-upload-section" aria-labelledby="library-upload-title">
-          <div>
-            <p className="eyebrow">EXPAND YOUR LIBRARY</p>
-            <h2 id="library-upload-title">Add another PDF</h2>
-            <p>Bring another document into your private collection. BookRAG will select it and show its preparation progress.</p>
-          </div>
-          <UploadDropzone onFile={onUpload} />
         </section>
       ) : null}
 
