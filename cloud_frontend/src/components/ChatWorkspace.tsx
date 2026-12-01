@@ -193,6 +193,7 @@ export function ChatWorkspace({ documentId }: { documentId: string }) {
       setTurns((prev) =>
         (prev ?? []).map((item) => (item.id === turn.id ? { ...item, status: "ok" as const, answer } : item)),
       );
+      window.dispatchEvent(new CustomEvent("bookrag-evidence-ready", { detail: { userId, documentId, turnId: turn.id } }));
       setQuestion("");
       setPreview(null);
     } catch (err) {
@@ -303,7 +304,7 @@ export function ChatWorkspace({ documentId }: { documentId: string }) {
 
           <div className="section-heading answers-heading"><h2>Answers</h2><span>{visibleTurns.length} {visibleTurns.length === 1 ? "question" : "questions"}</span></div>
           <div className="history">
-            {visibleTurns.length === 0 ? <EmptyState title="No questions yet">Ask a question about this PDF. Open an answer’s evidence page to check its supporting passages and PDF pages.</EmptyState> : null}
+            {visibleTurns.length === 0 ? <EmptyState title="No questions yet">Ask a question about this PDF. Select Evidence on an answer to check its passages and PDF pages.</EmptyState> : null}
             {newestFirstTurns.map((turn) => (
               <article key={turn.id} className="turn-card">
                 <p className="turn-question">{turn.question}</p>
@@ -316,7 +317,7 @@ export function ChatWorkspace({ documentId }: { documentId: string }) {
                       {turn.answer.reused_answer ? <span className="badge idle">Previously answered</span> : null}
                     </div>
                     <p className="answer-text">{isWithheldAnswer(turn.answer) ? "The model claimed support without a valid citation, so this answer is withheld." : displayAnswerText(turn.answer.answer)}</p>
-                    <div className="answer-evidence-action"><Link href={`/chat/${documentId}/evidence/${turn.id}`} target="_blank" rel="noopener noreferrer">View evidence and PDF <span aria-hidden="true">↗</span></Link></div>
+                    <div className="answer-evidence-action"><Link href={`/chat/${documentId}/evidence/${turn.id}`}>View evidence and PDF <span aria-hidden="true">→</span></Link></div>
                   </div>
                 ) : null}
               </article>

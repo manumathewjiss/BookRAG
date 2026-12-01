@@ -5,27 +5,38 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/lib/auth/AuthProvider";
 import { AskIcon } from "@/components/AskIcon";
+import { loadHistory } from "@/lib/chat/history";
+
+function latestEvidencePath(userId: string, documentId: string): string | null {
+  const turn = loadHistory(userId, documentId).findLast((item) => item.status === "ok" && item.answer);
+  return turn ? `/chat/${documentId}/evidence/${turn.id}` : null;
+}
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { session, loading, signOut } = useAuth();
   const pathname = usePathname();
   const router = useRouter();
   const [lastChatId, setLastChatId] = useState<string | null>(null);
+  const [lastEvidencePath, setLastEvidencePath] = useState<string | null>(null);
   const userId = session?.user.id;
 
   useEffect(() => {
     if (!userId) {
       setLastChatId(null);
+      setLastEvidencePath(null);
       return;
     }
     const key = `bookrag-last-chat:${userId}`;
-    const chatId = /^\/chat\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i.exec(pathname)?.[1];
+    const chatId = /^\/chat\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:\/|$)/i.exec(pathname)?.[1];
     if (chatId) {
       sessionStorage.setItem(key, chatId);
       setLastChatId(chatId);
+      setLastEvidencePath(pathname.includes("/evidence/") ? pathname : latestEvidencePath(userId, chatId));
     } else {
       const saved = sessionStorage.getItem(key);
-      setLastChatId(saved && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(saved) ? saved : null);
+      const valid = saved && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(saved) ? saved : null;
+      setLastChatId(valid);
+      setLastEvidencePath(valid ? latestEvidencePath(userId, valid) : null);
     }
   }, [pathname, userId]);
 
@@ -39,10 +50,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       if (saved && !documentIds.includes(saved)) {
         sessionStorage.removeItem(key);
         setLastChatId(null);
+        setLastEvidencePath(null);
       }
     }
     window.addEventListener("bookrag-documents-loaded", syncAvailableDocuments);
     return () => window.removeEventListener("bookrag-documents-loaded", syncAvailableDocuments);
+  }, [userId]);
+
+  useEffect(() => {
+    if (!userId) return;
+    function evidenceReady(event: Event) {
+      const detail = (event as CustomEvent<{ userId: string; documentId: string; turnId: string }>).detail;
+      if (detail.userId === userId) setLastEvidencePath(`/chat/${detail.documentId}/evidence/${detail.turnId}`);
+    }
+    window.addEventListener("bookrag-evidence-ready", evidenceReady);
+    return () => window.removeEventListener("bookrag-evidence-ready", evidenceReady);
   }, [userId]);
 
   useEffect(() => {
@@ -81,11 +103,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <Link href="/library" aria-current={pathname.startsWith("/library") ? "page" : undefined}>
               <span aria-hidden="true">▤</span> Library
             </Link>
-            {pathname.startsWith("/chat/") ? (
+            {pathname.startsWith("/chat/") && !pathname.includes("/evidence/") ? (
               <span className="side-nav-current"><span className="side-nav-icon"><AskIcon /></span> Ask</span>
             ) : (
               <Link href={lastChatId ? `/chat/${lastChatId}` : "/library#books"}><span className="side-nav-icon"><AskIcon /></span> Ask</Link>
             )}
+            {lastEvidencePath ? <Link href={lastEvidencePath} aria-current={pathname.includes("/evidence/") ? "page" : undefined}><span aria-hidden="true">▧</span> Evidence</Link>
+              : <span className="side-nav-disabled" aria-disabled="true"><span aria-hidden="true">▧</span> Evidence</span>}
           </nav>
         </div>
         <div className="sidebar-account">
@@ -101,7 +125,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <div className="shell-content">
         <header className="mobile-topbar">
           <Link className="brand" href="/library">Book<span>RAG</span></Link>
-          <Link href="/library">Library</Link>
+          <nav className="mobile-main-nav" aria-label="Main">
+            <Link href="/library" aria-current={pathname.startsWith("/library") ? "page" : undefined}>Library</Link>
+            <Link href={lastChatId ? `/chat/${lastChatId}` : "/library#books"} aria-current={pathname.startsWith("/chat/") && !pathname.includes("/evidence/") ? "page" : undefined}>Ask</Link>
+            {lastEvidencePath ? <Link href={lastEvidencePath} aria-current={pathname.includes("/evidence/") ? "page" : undefined}>Evidence</Link> : null}
+          </nav>
           <button type="button" aria-label="Mobile sign out" onClick={() => void onLogout()}>Log out</button>
         </header>
         {children}
