@@ -122,28 +122,8 @@ export function DocumentLibrary() {
         </div>
       ) : null}
 
-      {!loading && docs.length > 0 ? <div className="book-grid book-grid-selected" role="list" id="books">
-        {selectedDoc ? (
-          <article className="book-card selected" key={selectedDoc.id} role="listitem">
-            <div className="book-select">
-              <span className="book-card-kind" aria-hidden="true">PDF DOCUMENT</span>
-              <span className="book-name">{selectedDoc.title}{selectedDoc.is_sample ? " · Demo PDF" : ""}</span>
-              <span className="book-file">{selectedDoc.filename}</span>
-            </div>
-            <div className="book-card-footer">
-              <StatusBadge status={selectedDoc.status} />
-              {selectedDoc.page_count > 0 ? <span>{selectedDoc.page_count} PDF pages</span> : null}
-            </div>
-            {selectedDoc.status === "ready" ? <Link className="book-ask" href={`/chat/${selectedDoc.id}`}>Ask about this PDF <span aria-hidden="true">→</span></Link> : null}
-            {selectedDoc.is_sample ? <p className="book-demo-note">Demo PDF · Ready to try. You can add and remove your own PDFs, but this shared demo book cannot be removed.</p> : <div className="book-remove-row">
-              <button type="button" className="book-delete" aria-label={`Remove ${selectedDoc.title}`} onClick={() => setPendingDelete(selectedDoc)}>Remove PDF</button>
-            </div>}
-          </article>
-        ) : null}
-      </div> : null}
-
       {selectedDoc ? (
-        <section className="document-detail" aria-label="Selected PDF details">
+        <section className="document-detail" aria-label="Selected PDF details" id="books">
           <div>
             <p className="eyebrow">SELECTED PDF</p>
             <h2>{selectedDoc.title}{selectedDoc.is_sample ? " · Demo PDF" : ""}</h2>
@@ -166,6 +146,7 @@ export function DocumentLibrary() {
           <div className="document-detail-action">
             <StatusBadge status={selectedDoc.status} />
             {selectedDoc.status === "ready" ? <Link className="primary" href={`/chat/${selectedDoc.id}`}>Ask a question <span aria-hidden="true">→</span></Link> : null}
+            {!selectedDoc.is_sample ? <button type="button" className="book-delete" aria-label={`Remove ${selectedDoc.title}`} onClick={() => setPendingDelete(selectedDoc)}>Remove PDF</button> : null}
           </div>
         </section>
       ) : null}
