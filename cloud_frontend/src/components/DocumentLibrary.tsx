@@ -123,7 +123,7 @@ export function DocumentLibrary() {
       ) : null}
 
       {selectedDoc ? (
-        <section className="document-detail" aria-label="Selected PDF details" id="books">
+        <section className="document-detail" aria-label="Selected PDF details" id="books" key={selectedDoc.id}>
           <div>
             <p className="eyebrow">SELECTED PDF</p>
             <h2>{selectedDoc.title}{selectedDoc.is_sample ? " · Demo PDF" : ""}</h2>
@@ -131,14 +131,14 @@ export function DocumentLibrary() {
             {selectedDoc.error ? <p className="error-card">{selectedDoc.error}</p> : null}
             {selectedDoc.status === "ready" ? <p>{selectedDoc.is_sample ? "This demo PDF is ready to try. You can open cited pages and add or remove your own PDFs. The shared demo book cannot be removed." : "Your PDF is ready. Open it to ask a question and check the cited page."}</p> : null}
             {selectedDoc.status === "queued" || selectedDoc.status === "processing" ? (
-              <div className="processing-summary" aria-label="PDF processing progress">
+              <div className="processing-summary" aria-label="PDF processing progress" role="status">
                 <p>We are preparing this PDF. You can leave this page and return later; the status updates automatically.</p>
                 <ol>
-                  <li className="done"><span>1</span> PDF received</li>
-                  <li className="current"><span>2</span> Preparing text and search index</li>
-                  <li><span>3</span> Ready for questions</li>
+                  <li className={selectedDoc.status === "queued" ? "current" : "done"}><span aria-hidden="true" /> PDF received</li>
+                  <li className={selectedDoc.status === "processing" ? "current" : "upcoming"}><span aria-hidden="true" /> Preparing the book for questions</li>
+                  <li className="upcoming"><span aria-hidden="true" /> Ready to ask</li>
                 </ol>
-                <small>Detailed stage times are not available from the server yet.</small>
+                <div className="processing-progress" aria-hidden="true"><span /></div>
               </div>
             ) : null}
             {selectedDoc.status === "failed" ? <p>We could not prepare this PDF. Remove it and try a digital-text PDF.</p> : null}

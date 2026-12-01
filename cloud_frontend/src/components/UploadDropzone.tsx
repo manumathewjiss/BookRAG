@@ -57,8 +57,8 @@ export function UploadDropzone({
 
   if (compact) return (
     <div className="compact-upload">
-      <button type="button" className="ghost" disabled={disabled || busy} onClick={() => inputRef.current?.click()}>
-        <span aria-hidden="true">＋</span> {busy ? "Uploading…" : "Add PDF"}
+      <button type="button" className={`ghost${busy ? " is-uploading" : ""}`} disabled={disabled || busy} onClick={() => inputRef.current?.click()}>
+        {!busy ? <span aria-hidden="true">＋</span> : null} {busy ? "Uploading…" : "Add PDF"}
       </button>
       {input}
       <span className="compact-upload-status" role="status">{message}</span>
