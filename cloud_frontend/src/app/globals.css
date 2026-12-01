@@ -879,3 +879,24 @@ h1,h2,h3 { color:var(--ink); }
   .mobile-main-nav a { padding:5px 0; text-transform:uppercase; letter-spacing:.08em; font-weight:700; }
   .mobile-main-nav a[aria-current="page"] { color:#e0bf81!important; }
 }
+
+/* Let content carry the layout; reserve boxes for inputs and substantial reading areas. */
+.usage { gap:18px; }
+.usage span { padding:0; border:0; border-radius:0; background:transparent; color:var(--muted); }
+.usage span + span { border-left:1px solid var(--line); padding-left:18px; }
+.badge,.badge.ok,.badge.idle,.badge.warn,.badge.err { padding:0; border:0; background:transparent; border-radius:0; font-size:.71rem; font-weight:700; letter-spacing:.09em; text-transform:uppercase; }
+.badge.ok,.badge.idle { color:#625b51; }
+.badge.warn { color:#806844; }
+.badge.err { color:var(--err); }
+.sidebar .sidebar-logout { width:max-content; padding:5px 0; border:0; border-radius:0; background:transparent; color:#eee7df; text-decoration:underline; text-decoration-color:#9c8576; text-underline-offset:4px; }
+.sidebar .sidebar-logout:hover { background:transparent; color:#fff; text-decoration-color:#b99a60; }
+.compact-upload .ghost { min-height:48px; padding:9px 2px; border:0; border-radius:0; background:transparent; color:#382820; text-decoration:underline; text-decoration-color:#b99a60; text-underline-offset:5px; }
+.compact-upload .ghost:hover:not(:disabled) { border:0; background:transparent; color:#806844; }
+.document-detail { margin-top:28px; padding:28px 0 0; border:0; border-top:1px solid var(--line); background:transparent; box-shadow:none; }
+.document-detail-action { justify-content:flex-start; gap:18px; }
+.document-detail-action .book-delete { padding:0; }
+.chat-document-label { padding:14px 0 18px; border:0; border-bottom:1px solid var(--line); background:transparent; }
+.chat-document-icon { width:auto; height:auto; background:transparent; }
+.answer-evidence-action a { padding:4px 0; border:0; background:transparent; color:#382820; text-decoration:underline; text-decoration-color:#b99a60; text-underline-offset:5px; }
+.answer-evidence-action a:hover { border:0; background:transparent; color:#806844; transform:none; }
+.evidence-answer-summary { border:0; border-left:2px solid #b99a60; background:#f7f5f1; }
