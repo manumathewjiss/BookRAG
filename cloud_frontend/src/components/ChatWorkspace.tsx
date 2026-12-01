@@ -2,12 +2,10 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { CitationPanel } from "@/components/CitationPanel";
 import { EmptyState } from "@/components/EmptyState";
 import { StatusBadge } from "@/components/StatusBadge";
-import { PdfViewer } from "@/components/PdfViewer";
 import { getClient } from "@/lib/api";
-import { isWithheldAnswer, type Citation, type Document, type QuestionPreview } from "@/lib/api/types";
+import { isWithheldAnswer, type Document, type QuestionPreview } from "@/lib/api/types";
 import { useAuth } from "@/lib/auth/AuthProvider";
 import { useApiGuard } from "@/lib/auth/useApiGuard";
 import { loadHistory, saveHistory, type ChatTurn } from "@/lib/chat/history";
@@ -31,7 +29,6 @@ export function ChatWorkspace({ documentId }: { documentId: string }) {
   const [busy, setBusy] = useState(false);
   const [preparing, setPreparing] = useState(false);
   const [waitSeconds, setWaitSeconds] = useState(0);
-  const [activeCite, setActiveCite] = useState<Citation | null>(null);
   const [recording, setRecording] = useState(false);
   const [transcribing, setTranscribing] = useState(false);
   const [voiceReviewPending, setVoiceReviewPending] = useState(false);
@@ -41,7 +38,6 @@ export function ChatWorkspace({ documentId }: { documentId: string }) {
 
   const visibleTurns = turns ?? [];
   const newestFirstTurns = [...visibleTurns].reverse();
-  const lastOk = newestFirstTurns.find((t) => t.status === "ok" && t.answer);
   const waitingNotes = [
     "BookRAG first checks whether this question was answered before.",
     "For new questions, BookRAG searches passages in this PDF.",
@@ -197,7 +193,6 @@ export function ChatWorkspace({ documentId }: { documentId: string }) {
       setTurns((prev) =>
         (prev ?? []).map((item) => (item.id === turn.id ? { ...item, status: "ok" as const, answer } : item)),
       );
-      setActiveCite(answer.citations[0] || null);
       setQuestion("");
       setPreview(null);
     } catch (err) {
@@ -223,10 +218,11 @@ export function ChatWorkspace({ documentId }: { documentId: string }) {
         </div>
         <Link className="ghost" href="/library">View library</Link>
       </div>
-      <div className="chat-document-label">
+      <div className="chat-document-label" aria-label="Book selected for this question">
         <span className="chat-document-icon" aria-hidden="true">▤</span>
-        <span><strong>{doc?.title || "Loading PDF…"}</strong><small>{doc?.filename || ""}</small></span>
+        <span className="chat-document-copy"><small className="eyebrow">YOU ARE ASKING ABOUT</small><strong>{doc?.title || "Loading PDF…"}</strong><small>{doc?.filename || ""}</small></span>
         {doc ? <StatusBadge status={doc.status} /> : null}
+        <Link className="chat-change-book" href="/library">Change book</Link>
       </div>
 
       <div className="chat-desk">
@@ -272,7 +268,7 @@ export function ChatWorkspace({ documentId }: { documentId: string }) {
           <div className="voice-question-row">
             <button type="button" className={`ghost voice-record-button${recording ? " is-recording" : ""}${transcribing ? " is-transcribing" : ""}`} onClick={recording ? stopRecording : () => void startRecording()}
               disabled={busy || transcribing || doc?.status !== "ready"} aria-label={recording ? "Stop recording" : "Record question"}>
-              <span className="voice-record-icon" aria-hidden="true">{recording ? <span className="voice-stop-icon" /> : transcribing ? <span className="voice-spinner" /> : <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="9" y="2" width="6" height="12" rx="3" /><path d="M5 10a7 7 0 0 0 14 0M12 17v5m-4 0h8" /></svg>}</span>
+              <span className="voice-record-icon" aria-hidden="true">{recording ? <span className="voice-stop-icon" /> : transcribing ? <span className="voice-spinner" /> : <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M3 10v4M7 7v10M11 4v16M15 8v8M19 5v14M23 10v4" /></svg>}</span>
               {recording ? "Stop recording" : transcribing ? "Transcribing" : "Record question"}
             </button>
             <span role="status">{recording ? "Listening now · up to 60 seconds" : transcribing ? "Turning speech into text…" : voiceReviewPending ? "Check the transcript, then confirm the text." : "Speak your question, then review the text."}</span>
@@ -287,19 +283,18 @@ export function ChatWorkspace({ documentId }: { documentId: string }) {
             <strong>Check what BookRAG understood</strong>
             {preview.language_warning ? <p className="language-warning">{preview.language_warning}</p> : <>
               <p><span>{ANSWER_LANGUAGES[questionLanguage]} script</span><br />{preview.native_script || "Unclear"}</p>
-              <p><span>English meaning used to search the PDF</span><br />{preview.english_meaning || "Unclear"}</p>
+              <p><span>Is this what you meant? (English meaning)</span><br />{preview.english_meaning || "Unclear"}</p>
             </>}
             {preview.needs_clarification ? !preview.language_warning && <p>Please edit your question and review again.</p>
               : <p>Correct? Press Ask. To change it, edit your original question above.</p>}
           </div> : null}
           {preparing ? <p className="status" role="status">Preparing the script and English meaning for your review…</p> : busy ? (
             <div className="answer-wait" role="status" aria-live="polite">
-              <span className="answer-wait-mark" aria-hidden="true" />
+              <span className="answer-wait-animation" aria-hidden="true"><i /><i /><i /></span>
               <div className="answer-wait-copy">
                 <strong>Finding your answer</strong>
                 <span>{waitingNotes[Math.floor(waitSeconds / 5) % waitingNotes.length]}</span>
               </div>
-              <span className="answer-wait-time" aria-label={`${waitSeconds} seconds elapsed`} aria-live="off">{waitSeconds}s</span>
             </div>
           ) : question.trim().length > 0 && question.trim().length < MIN_QUESTION_CHARS ? (
             <p className="status">{MIN_QUESTION_CHARS - question.trim().length} more characters needed.</p>
@@ -308,7 +303,7 @@ export function ChatWorkspace({ documentId }: { documentId: string }) {
 
           <div className="section-heading answers-heading"><h2>Answers</h2><span>{visibleTurns.length} {visibleTurns.length === 1 ? "question" : "questions"}</span></div>
           <div className="history">
-            {visibleTurns.length === 0 ? <EmptyState title="No questions yet">Ask a question that this PDF might answer. The cited page and supporting text will appear beside the answer.</EmptyState> : null}
+            {visibleTurns.length === 0 ? <EmptyState title="No questions yet">Ask a question about this PDF. Open an answer’s evidence page to check its supporting passages and PDF pages.</EmptyState> : null}
             {newestFirstTurns.map((turn) => (
               <article key={turn.id} className="turn-card">
                 <p className="turn-question">{turn.question}</p>
@@ -317,16 +312,11 @@ export function ChatWorkspace({ documentId }: { documentId: string }) {
                 {turn.answer ? (
                   <div className="answer-card">
                     <div className="answer-topline">
-                      <span>Pipeline time {((turn.answer.timings_ms.search + turn.answer.timings_ms.rerank + turn.answer.timings_ms.answer) / 1000).toFixed(1)}s</span>
                       <span>{ANSWER_LANGUAGES[turn.answer.answer_language ?? turn.answer_language ?? "en"]}</span>
                       {turn.answer.reused_answer ? <span className="badge idle">Previously answered</span> : null}
                     </div>
                     <p className="answer-text">{isWithheldAnswer(turn.answer) ? "The model claimed support without a valid citation, so this answer is withheld." : displayAnswerText(turn.answer.answer)}</p>
-                    <div className="metrics" aria-label="Time breakdown">
-                      <div className="metric"><span className="k">Search</span><span>{(turn.answer.timings_ms.search / 1000).toFixed(1)}s</span></div>
-                      <div className="metric"><span className="k">Rerank</span><span>{(turn.answer.timings_ms.rerank / 1000).toFixed(1)}s</span></div>
-                      <div className="metric"><span className="k">Answer</span><span>{(turn.answer.timings_ms.answer / 1000).toFixed(1)}s</span></div>
-                    </div>
+                    <div className="answer-evidence-action"><Link href={`/chat/${documentId}/evidence/${turn.id}`} target="_blank" rel="noopener noreferrer">View evidence and PDF <span aria-hidden="true">↗</span></Link></div>
                   </div>
                 ) : null}
               </article>
@@ -334,11 +324,6 @@ export function ChatWorkspace({ documentId }: { documentId: string }) {
           </div>
         </main>
 
-        <aside className="evidence-panel">
-          <div className="section-heading"><h2>Evidence</h2><span>From the PDF</span></div>
-          <CitationPanel answer={lastOk?.answer || null} question={lastOk?.question || ""} filename={doc?.filename || "document.pdf"} selected={activeCite} onSelect={setActiveCite} />
-          {activeCite ? <div className="pdf-panel"><PdfViewer documentId={documentId} filename={doc?.filename || "document.pdf"} page={activeCite.pdf_page} client={client} /></div> : <p className="empty evidence-empty">Select a citation to view the original PDF page.</p>}
-        </aside>
       </div>
     </div>
   );
