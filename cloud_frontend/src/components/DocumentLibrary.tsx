@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { MotionSelect } from "@/components/MotionSelect";
 import { StatusBadge } from "@/components/StatusBadge";
 import { UploadDropzone } from "@/components/UploadDropzone";
 import { getClient } from "@/lib/api";
@@ -103,9 +104,8 @@ export function DocumentLibrary() {
       {docs.length > 0 ? <div className="library-book-toolbar">
         <div className="library-book-picker">
           <label htmlFor="library-book-select">Select a book <span>({docs.length})</span></label>
-          <select id="library-book-select" value={selectedDoc?.id || ""} onChange={(event) => setSelected(event.target.value)}>
-            {docs.map((doc) => <option value={doc.id} key={doc.id}>{doc.title}{doc.is_sample ? " · Demo PDF" : ""} — {doc.status}</option>)}
-          </select>
+          <MotionSelect id="library-book-select" label="Select a book" value={selectedDoc?.id || ""} onChange={setSelected}
+            options={docs.map((doc) => ({ value: doc.id, label: `${doc.title}${doc.is_sample ? " · Demo PDF" : ""} — ${doc.status}` }))} />
         </div>
         <UploadDropzone onFile={onUpload} compact />
       </div> : null}

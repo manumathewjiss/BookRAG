@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { EmptyState } from "@/components/EmptyState";
+import { MotionSelect } from "@/components/MotionSelect";
 import { StatusBadge } from "@/components/StatusBadge";
 import { getClient } from "@/lib/api";
 import { isWithheldAnswer, type Document, type QuestionPreview } from "@/lib/api/types";
@@ -230,28 +231,26 @@ export function ChatWorkspace({ documentId }: { documentId: string }) {
         <main className="chat-main">
           <div className="section-heading"><h2>Ask a question</h2><span>One PDF at a time</span></div>
           <div className="question-language-row">
-            <label className="answer-language-picker" htmlFor="question-language">
-              <span>Question language</span>
-              <select id="question-language" value={questionLanguage} disabled={busy || recording || transcribing} onChange={(event) => {
-                const next = event.target.value as AnswerLanguage;
+            <div className="answer-language-picker">
+              <label htmlFor="question-language">Question language</label>
+              <MotionSelect id="question-language" label="Question language" value={questionLanguage} disabled={busy || recording || transcribing}
+                options={Object.entries(ANSWER_LANGUAGES).map(([code, name]) => ({ value: code, label: name }))} onChange={(value) => {
+                const next = value as AnswerLanguage;
                 setQuestionLanguage(next);
                 saveQuestionLanguage(userId, next);
                 setPreview(null);
                 setError("");
-              }}>
-                {Object.entries(ANSWER_LANGUAGES).map(([code, name]) => <option key={code} value={code}>{name}</option>)}
-              </select>
-            </label>
-          <label className="answer-language-picker" htmlFor="answer-language">
-            <span>Answer language</span>
-            <select id="answer-language" value={answerLanguage} disabled={busy || recording || transcribing} onChange={(event) => {
-              const next = event.target.value as AnswerLanguage;
+              }} />
+            </div>
+          <div className="answer-language-picker">
+            <label htmlFor="answer-language">Answer language</label>
+            <MotionSelect id="answer-language" label="Answer language" value={answerLanguage} disabled={busy || recording || transcribing}
+              options={Object.entries(ANSWER_LANGUAGES).map(([code, name]) => ({ value: code, label: name }))} onChange={(value) => {
+              const next = value as AnswerLanguage;
               setAnswerLanguage(next);
               saveAnswerLanguage(userId, next);
-            }}>
-              {Object.entries(ANSWER_LANGUAGES).map(([code, name]) => <option key={code} value={code}>{name}</option>)}
-            </select>
-          </label>
+            }} />
+          </div>
           </div>
           <p className="answer-language-note">For another question language, type its words using English letters or its own script. Review the script and English meaning before asking.</p>
           <div className="ask-row">
