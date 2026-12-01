@@ -963,7 +963,7 @@ h1,h2,h3 { color:var(--ink); }
 @media(prefers-reduced-motion:reduce) { .processing-summary li.current span,.processing-progress span,.document-detail,.compact-upload .ghost.is-uploading::before { animation:none; } }
 
 /* Clean white reading surfaces and subtle gradient selection controls. */
-.ask-row,.empty,.turn-card,.question-preview,.voice-review,.answer-wait,.evidence-answer-summary { background:#fff; }
+.ask-row,.empty,.turn-card,.answer-card,.question-preview,.voice-review,.answer-wait,.evidence-answer-summary { background:#fff; }
 .ask-row textarea { background:transparent; }
 .motion-select-trigger,
 .motion-select-trigger:hover:not(:disabled),
