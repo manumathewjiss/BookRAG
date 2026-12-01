@@ -20,6 +20,7 @@ export function DocumentLibrary() {
   const [me, setMe] = useState<MeResponse | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [error, setError] = useState("");
+  const [uploadNotice, setUploadNotice] = useState("");
   const [pendingDelete, setPendingDelete] = useState<Document | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -61,11 +62,14 @@ export function DocumentLibrary() {
 
   async function onUpload(file: File) {
     setError("");
+    setUploadNotice("");
     try {
       const created = await client.uploadDocument(file);
       await refresh();
       setSelected(created.id);
-      if (created.already_exists) return "This PDF is already in your library. Opened the existing book.";
+      setUploadNotice(created.already_exists
+        ? "This PDF is already in your library. We opened the existing book; no upload slot was used."
+        : `Added ${created.filename}. BookRAG is preparing it for questions.`);
     } catch (err) {
       throw new Error(await guard(err));
     }
@@ -105,11 +109,13 @@ export function DocumentLibrary() {
       {docs.length > 0 ? <div className="library-book-toolbar">
         <div className="library-book-picker">
           <label htmlFor="library-book-select">Select a book <span>({docs.length})</span></label>
-          <MotionSelect id="library-book-select" label="Select a book" value={selectedDoc?.id || ""} onChange={setSelected}
+          <MotionSelect id="library-book-select" label="Select a book" value={selectedDoc?.id || ""} onChange={(id) => { setSelected(id); setUploadNotice(""); }}
             options={docs.map((doc) => ({ value: doc.id, label: `${doc.title}${doc.is_sample ? " · Demo PDF" : ""} — ${doc.status}` }))} />
         </div>
         <UploadDropzone onFile={onUpload} compact />
       </div> : null}
+
+      {uploadNotice ? <p className="library-upload-notice" role="status">{uploadNotice}</p> : null}
 
       {loading ? <p className="status pulse">Loading documents…</p> : null}
       {!loading && docs.length === 0 ? (

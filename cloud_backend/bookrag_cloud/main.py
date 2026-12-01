@@ -314,7 +314,7 @@ def question_preview(document_id: UUID, payload: QuestionPreviewRequest,
     if row["status"] != "ready":
         raise HTTPException(409, "Document is not ready to answer questions")
     script = script_language(payload.question)
-    if not script and payload.question_language not in ("hi", "sa") and any(0x0900 <= ord(c) <= 0x097F for c in payload.question):
+    if not script and payload.question_language not in ("hi", "sa", "mr", "ne") and any(0x0900 <= ord(c) <= 0x097F for c in payload.question):
         script = "hi"
     if script and script != payload.question_language:
         warning = f"This looks like {LANGUAGE_NAMES[script]}, but {LANGUAGE_NAMES[payload.question_language]} is selected. Change the question language or rewrite your question."
@@ -409,7 +409,7 @@ async def transcribe_question(document_id: UUID, file: UploadFile = File(...),
     if detected is None:
         detected = next((code for code in detected_codes if code in LANGUAGE_NAMES), None)
     script = script_language(transcript)
-    if not script and question_language not in ("hi", "sa") and any(0x0900 <= ord(c) <= 0x097F for c in transcript):
+    if not script and question_language not in ("hi", "sa", "mr", "ne") and any(0x0900 <= ord(c) <= 0x097F for c in transcript):
         script = "hi"
     if script and script != question_language:
         detected = script

@@ -264,7 +264,7 @@ function buildMockClient(): BookragClient {
       next.answer_language = language;
       if (language !== "en" && next.evidence_status !== "unverified") {
         next.answer = next.enough_evidence
-          ? {
+          ? ({
               hi: "उच्च स्तरीय भाषा मनुष्यों के लिए पढ़ना और लिखना आसान बनाती है। थिंक पाइथन यह भी बताती है कि पाइथन अलग-अलग कंप्यूटरों पर चल सकती है।",
               sa: "उच्चस्तरीया भाषा मनुष्याणां पठनलेखनाय सुलभा भवति। थिंक पाइथन इति पुस्तके पाइथन विविधेषु सङ्गणकेषु चलति इति अपि कथ्यते।",
               es: "Un lenguaje de alto nivel está diseñado para que las personas puedan leerlo y escribirlo con facilidad. Think Python también explica que Python puede ejecutarse en distintos tipos de computadoras.",
@@ -279,8 +279,8 @@ function buildMockClient(): BookragClient {
               zh: "高级语言便于人们阅读和编写。Think Python 还解释了 Python 可以在不同类型的计算机上运行。",
               pt: "Uma linguagem de alto nível é mais fácil para as pessoas lerem e escreverem. Think Python também explica que Python funciona em diferentes computadores.",
               ja: "高水準言語は人が読み書きしやすい言語です。Think Python は、Python がさまざまなコンピューターで動くことも説明しています。",
-            }[language]
-          : {
+            } as Record<string, string>)[language] ?? next.answer
+          : ({
               hi: "दिए गए अंशों से इस प्रश्न के उत्तर की पुष्टि नहीं होती।",
               sa: "प्रदत्ताः पाठांशाः अस्य प्रश्नस्य उत्तरं न पुष्टयन्ति।",
               es: "Los pasajes proporcionados no confirman la respuesta a esta pregunta.",
@@ -295,7 +295,7 @@ function buildMockClient(): BookragClient {
               zh: "提供的段落无法证实这个问题的答案。",
               pt: "Os trechos fornecidos não confirmam a resposta a esta pergunta.",
               ja: "提示された文章からは、この質問の答えを確認できません。",
-            }[language];
+            } as Record<string, string>)[language] ?? next.answer;
       }
       savedAnswers.set(cacheKey, clone(next));
       return next;

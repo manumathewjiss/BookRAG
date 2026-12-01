@@ -34,7 +34,7 @@ export function UploadDropzone({
       setMessage(`Selected ${file.name}. Uploading…`);
       try {
         const result = await onFile(file);
-        setMessage(result || `Queued ${file.name}. Indexing will update the library status.`);
+        setMessage(result || (compact ? "" : `Queued ${file.name}. Indexing will update the library status.`));
       } catch (err) {
         setMessage(err instanceof Error ? err.message : "Could not upload that PDF.");
       } finally {
@@ -42,7 +42,7 @@ export function UploadDropzone({
         if (inputRef.current) inputRef.current.value = "";
       }
     },
-    [busy, disabled, onFile],
+    [busy, compact, disabled, onFile],
   );
 
   const input = (
@@ -58,10 +58,10 @@ export function UploadDropzone({
   if (compact) return (
     <div className="compact-upload">
       <button type="button" className={`ghost${busy ? " is-uploading" : ""}`} disabled={disabled || busy} onClick={() => inputRef.current?.click()}>
-        {!busy ? <span aria-hidden="true">＋</span> : null} {busy ? "Uploading…" : "Add PDF"}
+        {busy ? "Uploading…" : "+ Add PDF"}
       </button>
       {input}
-      <span className="compact-upload-status" role="status">{message}</span>
+      {message ? <span className="compact-upload-status" role="status">{message}</span> : null}
     </div>
   );
 
