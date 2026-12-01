@@ -31,6 +31,9 @@ class FakeRepo:
     def count_today(self, owner, op):
         return 0
 
+    def find_active_document_by_digest(self, owner, digest):
+        return self.row if owner == OWNER and digest == self.row["sha256"] else None
+
     def document(self, owner, doc):
         return self.row if owner == OWNER and doc == DOC else None
 
@@ -190,6 +193,36 @@ def test_upload_queues_pdf_with_server_generated_owner_path():
     assert response.status_code == 202, response.text
     assert response.json()["document"]["status"] == "queued"
     assert storage.uploaded[0].startswith(str(OWNER) + "/")
+
+
+def test_repeat_upload_returns_existing_book_without_using_storage_or_daily_slot():
+    import hashlib
+    pdf = b"%PDF-1.7\n"
+    class Full(FakeRepo):
+        def __init__(self):
+            super().__init__()
+            self.row["sha256"] = hashlib.sha256(pdf).hexdigest()
+        def count_today(self, owner, op):
+            return 5 if op == "upload" else 0
+    client, repo, storage = client_for(OWNER, repo=Full())
+    response = client.post("/api/v1/documents", files={"file": ("renamed.pdf", pdf, "application/pdf")})
+    assert response.status_code == 200
+    assert response.json()["already_exists"] is True
+    assert response.json()["document"]["id"] == str(repo.row["id"])
+    assert not hasattr(storage, "uploaded")
+
+
+def test_concurrent_duplicate_cleans_new_storage_object():
+    from bookrag_cloud.repository import DuplicateDocument
+    class Race(FakeRepo):
+        def create_document(self, *args):
+            raise DuplicateDocument(self.row)
+    client, repo, storage = client_for(OWNER, repo=Race())
+    response = client.post("/api/v1/documents", files={"file": ("a.pdf", b"%PDF-1.7\n", "application/pdf")})
+    assert response.status_code == 200
+    assert response.json()["already_exists"] is True
+    assert response.json()["document"]["id"] == str(repo.row["id"])
+    assert storage.deleted == [storage.uploaded[0]]
 
 
 def test_atomic_upload_limit_cleans_storage_object():

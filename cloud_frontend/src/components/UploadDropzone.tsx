@@ -9,7 +9,7 @@ export function UploadDropzone({
   compact = false,
 }: {
   disabled?: boolean;
-  onFile: (file: File) => Promise<void> | void;
+  onFile: (file: File) => Promise<string | void> | string | void;
   compact?: boolean;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -33,8 +33,8 @@ export function UploadDropzone({
       setBusy(true);
       setMessage(`Selected ${file.name}. Uploading…`);
       try {
-        await onFile(file);
-        setMessage(`Queued ${file.name}. Indexing will update the library status.`);
+        const result = await onFile(file);
+        setMessage(result || `Queued ${file.name}. Indexing will update the library status.`);
       } catch (err) {
         setMessage(err instanceof Error ? err.message : "Could not upload that PDF.");
       } finally {

@@ -23,6 +23,14 @@ class UsageLimitReached(RuntimeError):
     """An atomic user limit would be exceeded."""
 
 
+class DuplicateDocument(RuntimeError):
+    """This owner already has an active document with identical PDF bytes."""
+
+    def __init__(self, document: dict):
+        super().__init__("PDF already exists in this library")
+        self.document = document
+
+
 class AnswerBusy(RuntimeError):
     """Another request is still preparing an answer for this document."""
 
@@ -161,6 +169,13 @@ class Repository:
                         path: str, digest: str, daily_limit: int = 5):
         with self.connection() as conn:
             conn.execute("select pg_advisory_xact_lock(hashtext(%s))", (str(owner),))
+            duplicate = conn.execute("""
+                select * from documents where owner_id=%s and sha256=%s
+                  and status in ('queued','processing','ready')
+                order by case when status='ready' then 0 else 1 end, created_at desc limit 1
+            """, (owner, digest)).fetchone()
+            if duplicate:
+                raise DuplicateDocument(duplicate)
             used = conn.execute("""
                 select count(*) as n from usage_events where owner_id=%s and operation='upload'
                   and created_at >= date_trunc('day', now() at time zone 'UTC') at time zone 'UTC'
@@ -174,6 +189,14 @@ class Repository:
             conn.execute("insert into ingestion_jobs(document_id) values (%s)", (document_id,))
             conn.execute("insert into usage_events(owner_id,document_id,operation) values (%s,%s,'upload')", (owner, document_id))
             return row
+
+    def find_active_document_by_digest(self, owner: UUID, digest: str):
+        with self.connection() as conn:
+            return conn.execute("""
+                select * from documents where owner_id=%s and sha256=%s
+                  and status in ('queued','processing','ready')
+                order by case when status='ready' then 0 else 1 end, created_at desc limit 1
+            """, (owner, digest)).fetchone()
 
     def list_documents(self, owner: UUID):
         with self.connection() as conn:

@@ -110,6 +110,22 @@ describe("live API client", () => {
     expect(doc.id).toBe("doc-1");
   });
 
+  it("identifies an existing PDF returned by the upload endpoint", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({
+      document: {
+        id: "doc-existing", title: "Paper", filename: "paper.pdf", status: "ready",
+        page_count: 2, passage_count: 4, error: null,
+        created_at: "2026-10-24T00:00:00Z", updated_at: "2026-10-24T00:00:00Z",
+      },
+      already_exists: true,
+    })));
+    const client = createLiveClient(async () => "test-token");
+    const file = new File([new Uint8Array([1, 2, 3])], "paper.pdf", { type: "application/pdf" });
+    const doc = await client.uploadDocument(file);
+    expect(doc.id).toBe("doc-existing");
+    expect(doc.already_exists).toBe(true);
+  });
+
   it("downloads a private PDF with the bearer token and no browser cache", async () => {
     const client = createLiveClient(async () => "test-token");
     expect(new TextDecoder().decode(await client.getPdf("doc-1"))).toBe("%PDF-");
