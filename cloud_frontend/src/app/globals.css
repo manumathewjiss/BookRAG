@@ -842,5 +842,5 @@ h1,h2,h3 { color:var(--ink); }
 .evidence-pdf-column .pdf-panel { margin:0; padding:20px; background:#faf8f5; }
 .evidence-pdf-column .pdf-frame { max-height:none; min-height:70vh; background:#e4e9df; padding:12px; }
 .evidence-pdf-column .pdf-frame canvas { width:auto; max-width:100%; height:auto; }
-@media(max-width:1050px) { .evidence-workspace { grid-template-columns:1fr; }.evidence-pdf-column { order:1; }.evidence-citations { order:2; } }
+@media(max-width:1050px) { .evidence-workspace { grid-template-columns:1fr; }.evidence-pdf-column { order:2; }.evidence-citations { order:1; } }
 @media(prefers-reduced-motion:reduce) { .answer-wait::after,.answer-wait-animation i { animation:none; } }
