@@ -950,6 +950,13 @@ h1,h2,h3 { color:var(--ink); }
 .answer-export-controls button:disabled { opacity:.5; cursor:default; }
 .answer-export-select { display:flex; align-items:center; gap:8px; padding:10px 18px 0; font-size:.8rem; color:var(--muted); cursor:pointer; }
 .answer-export-select input { accent-color:var(--brass-deep); }
+.evidence-citations .cite-card,.evidence-citations .cite-card:hover,.evidence-citations .cite-card.active,
+.evidence-citations .cite-card .excerpt { background:#fff; }
+.evidence-citations .cite-card .excerpt { max-height:none; overflow:visible; padding:8px 0; }
+.evidence-citations .full-passage { margin:0; }
+.evidence-citations .full-passage p { padding:12px 0 0; }
+.evidence-citations .full-passage strong { display:block; color:var(--muted); font-size:.75rem; }
+.answer-export-actions { display:flex; flex-wrap:wrap; gap:8px; }
 
 /* Book preparation is a timeline rather than three separate cards. */
 .processing-summary { max-width:760px; margin-top:24px; }

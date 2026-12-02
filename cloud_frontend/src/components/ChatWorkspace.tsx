@@ -36,6 +36,7 @@ export function ChatWorkspace({ documentId }: { documentId: string }) {
   const [voiceReviewPending, setVoiceReviewPending] = useState(false);
   const [voiceDetectedLanguage, setVoiceDetectedLanguage] = useState<string | null>(null);
   const [selectedAnswers, setSelectedAnswers] = useState<string[]>([]);
+  const [exportMode, setExportMode] = useState(false);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const recordTimerRef = useRef<number | null>(null);
 
@@ -55,6 +56,8 @@ export function ChatWorkspace({ documentId }: { documentId: string }) {
     link.click();
     link.remove();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setExportMode(false);
+    setSelectedAnswers([]);
   }
   const waitingNotes = [
     "PagesQ first checks whether this question was answered before.",
@@ -320,14 +323,20 @@ export function ChatWorkspace({ documentId }: { documentId: string }) {
 
           <div className="section-heading answers-heading"><h2>Answers</h2><span>{visibleTurns.length} {visibleTurns.length === 1 ? "question" : "questions"}</span></div>
           {completedTurns.length ? <div className="answer-export-controls">
-            <span>Select answers below to download.</span>
-            <button type="button" onClick={downloadSelectedAnswers} disabled={!selectedAnswers.length}>Download selected ({selectedAnswers.length})</button>
+            {!exportMode ? <button type="button" onClick={() => setExportMode(true)}>Download questions and answers</button> : <>
+              <span>Select the answers you want to save.</span>
+              <div className="answer-export-actions">
+                <button type="button" onClick={() => setSelectedAnswers(completedTurns.map((turn) => turn.id))}>Select all</button>
+                <button type="button" onClick={downloadSelectedAnswers} disabled={!selectedAnswers.length}>Download selected ({selectedAnswers.length})</button>
+                <button type="button" onClick={() => { setExportMode(false); setSelectedAnswers([]); }}>Cancel</button>
+              </div>
+            </>}
           </div> : null}
           <div className="history">
             {visibleTurns.length === 0 ? <EmptyState title="No questions yet">Ask a question about this PDF. Select Evidence on an answer to check its passages and PDF pages.</EmptyState> : null}
             {newestFirstTurns.map((turn) => (
               <article key={turn.id} className="turn-card">
-                {turn.answer ? <label className="answer-export-select"><input type="checkbox" checked={selectedAnswers.includes(turn.id)} onChange={(event) => setSelectedAnswers((current) => event.target.checked ? [...current, turn.id] : current.filter((id) => id !== turn.id))} /> Include this answer</label> : null}
+                {exportMode && turn.answer ? <label className="answer-export-select"><input type="checkbox" checked={selectedAnswers.includes(turn.id)} onChange={(event) => setSelectedAnswers((current) => event.target.checked ? [...current, turn.id] : current.filter((id) => id !== turn.id))} /> Include this answer</label> : null}
                 <p className="turn-question">{turn.question}</p>
                 {turn.status === "pending" ? <div className="turn-pending">Answer in progress · Please keep this page open.</div> : null}
                 {turn.status === "error" ? <div className="error-card">{turn.error}</div> : null}

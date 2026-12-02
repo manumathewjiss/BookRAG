@@ -3,23 +3,40 @@
 import { useState } from "react";
 import type { Answer, Citation } from "@/lib/api/types";
 import { EvidenceBadge } from "@/components/StatusBadge";
-import { evidencePreview } from "@/lib/chat/display";
+type FullText = { text: string; source: "passage" | "page" };
 
-function Passage({ excerpt, preview }: { excerpt: string; preview: string | null }) {
-  const [expanded, setExpanded] = useState(false);
-  if (!preview || preview.trim() === excerpt.trim()) return null;
+function Passage({ citation, preview, onExpand }: { citation: Citation; preview: string; onExpand?: (citation: Citation) => Promise<FullText> }) {
+  const [full, setFull] = useState<FullText | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(false);
+  if (preview.trim() === citation.excerpt.trim() && !citation.excerpt.endsWith("…")) return null;
+  async function expand() {
+    setLoading(true);
+    setError(false);
+    try {
+      setFull(onExpand ? await onExpand(citation) : { text: citation.excerpt, source: "passage" });
+    } catch {
+      setError(true);
+    } finally {
+      setLoading(false);
+    }
+  }
   return <div className="full-passage">
-    {!expanded ? <button type="button" onClick={() => setExpanded(true)}>Show full passage</button> : <p>{excerpt}</p>}
+    {!full ? <button type="button" onClick={() => void expand()} disabled={loading}>{loading ? "Opening full passage…" : "Show full passage"}</button> : <>
+      {full.source === "page" ? <strong>Full PDF page text</strong> : null}
+      <p>{full.text}</p>
+    </>}
+    {error ? <p role="alert">Could not load the full passage. Please try again.</p> : null}
   </div>;
 }
 
 export function CitationPanel({
   answer,
-  question,
   filename,
   sampleMode = false,
   selected,
   onSelect,
+  onExpand,
 }: {
   answer: Answer | null;
   question: string;
@@ -27,6 +44,7 @@ export function CitationPanel({
   sampleMode?: boolean;
   selected: Citation | null;
   onSelect: (citation: Citation) => void;
+  onExpand?: (citation: Citation) => Promise<FullText>;
 }) {
   if (!answer) {
     return (
@@ -50,7 +68,8 @@ export function CitationPanel({
     <div className="cite-list">
       {answer.citations.map((citation, index) => {
         const active = selected?.passage_id === citation.passage_id;
-        const preview = sampleMode ? citation.excerpt : evidencePreview(citation.excerpt, question, answer.answer) ?? citation.excerpt.split(/\s+/).slice(0, 40).join(" ") + (citation.excerpt.split(/\s+/).length > 40 ? "…" : "");
+        const words = citation.excerpt.trim().split(/\s+/);
+        const preview = sampleMode || words.length <= 24 ? citation.excerpt : words.slice(0, 24).join(" ") + "…";
         return (
           <article key={citation.passage_id} className={`cite-card ${active ? "active" : ""}`}>
             {sampleMode ? <div className="cite-select">
@@ -62,7 +81,7 @@ export function CitationPanel({
               <EvidenceBadge enough={answer.enough_evidence} status={answer.evidence_status} />
               {preview ? <span className="excerpt">{preview}</span> : <span className="excerpt-note">No reliable short excerpt found. Open the full passage to check this citation.</span>}
             </button>}
-            {!sampleMode ? <Passage excerpt={citation.excerpt} preview={preview} /> : null}
+            {!sampleMode ? <Passage citation={citation} preview={preview} onExpand={onExpand} /> : null}
           </article>
         );
       })}
