@@ -32,7 +32,9 @@ describe("HomePage account action", () => {
     signedIn = false;
     render(<HomePage />);
     expect(screen.getByRole("heading", { name: /every book has a conversation waiting/i })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: /a conversation with your reading/i })).toBeInTheDocument();
-    expect(screen.getByText(/open the cited passage and PDF page/i)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /what is PagesQ/i })).toBeInTheDocument();
+    expect(screen.getByText(/conversational intelligence/i)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /summarize chapters and concepts/i })).toBeInTheDocument();
+    expect(screen.getByText(/supporting passage and original PDF page/i)).toBeInTheDocument();
   });
 });
