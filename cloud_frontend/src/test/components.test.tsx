@@ -79,6 +79,18 @@ describe("UI pieces", () => {
     expect(container.querySelector(".full-passage p")?.textContent).toBe(longAnswer.citations[0].excerpt);
   });
 
+  it("loads full evidence for an older shortened citation", async () => {
+    const user = userEvent.setup();
+    const shortAnswer = { ...grounded, citations: [{ ...grounded.citations[0], excerpt: "A high-level language is easy…" }] };
+    const full = "A high-level language is easy to read. The remaining explanation is on this PDF page.";
+    const onExpand = vi.fn().mockResolvedValue({ text: full, source: "passage" });
+    render(<CitationPanel answer={shortAnswer} question="What is a high-level language?" filename="thinkpython.pdf" selected={null} onSelect={() => undefined} onExpand={onExpand} />);
+    await user.click(screen.getByRole("button", { name: "Show full passage" }));
+    expect(await screen.findByText(full)).toBeInTheDocument();
+    expect(onExpand).toHaveBeenCalledWith(shortAnswer.citations[0]);
+    expect(screen.queryByRole("button", { name: "Show full passage" })).not.toBeInTheDocument();
+  });
+
   it("labels unverified Sol answers as withheld", () => {
     render(<EvidenceBadge enough={false} status="unverified" />);
     expect(screen.getByText(/Answer withheld/)).toBeInTheDocument();

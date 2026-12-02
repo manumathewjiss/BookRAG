@@ -21,6 +21,32 @@ export function AnswerEvidence({ documentId, turnId }: { documentId: string; tur
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState("");
   const pdfColumnRef = useRef<HTMLDivElement>(null);
+  const pdfForTextRef = useRef<Promise<import("pdfjs-dist").PDFDocumentProxy> | null>(null);
+
+  async function expandCitation(citation: Citation): Promise<{ text: string; source: "passage" | "page" }> {
+    try {
+      const full = await client.getPassage(documentId, citation.passage_id);
+      if (full.excerpt.trim().length > citation.excerpt.trim().length && !full.excerpt.trim().endsWith("…")) {
+        return { text: full.excerpt, source: "passage" };
+      }
+    } catch {
+      // The PDF remains available while an older API deployment is in service.
+    }
+    if (!pdfForTextRef.current) {
+      pdfForTextRef.current = (async () => {
+        const pdfjs = await import("pdfjs-dist");
+        pdfjs.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs";
+        const bytes = await client.getPdf(documentId);
+        return pdfjs.getDocument({ data: new Uint8Array(bytes).slice() }).promise;
+      })().catch((err) => { pdfForTextRef.current = null; throw err; });
+    }
+    const pdf = await pdfForTextRef.current;
+    const page = await pdf.getPage(citation.pdf_page);
+    const content = await page.getTextContent();
+    const text = content.items.map((item) => "str" in item ? item.str : "").filter(Boolean).join(" ").trim();
+    if (!text) throw new Error("No extractable text on this PDF page");
+    return { text, source: "page" };
+  }
 
   function showCitation(citation: Citation) {
     setSelected(citation);
@@ -35,18 +61,7 @@ export function AnswerEvidence({ documentId, turnId }: { documentId: string; tur
     setTurn(found);
     setSelected(found?.answer?.citations[0] ?? null);
     setLoaded(true);
-    if (!found?.answer?.citations.length) return;
-    let current = true;
-    void Promise.all(found.answer.citations.map(async (citation) => {
-      try { return await client.getPassage(documentId, citation.passage_id); }
-      catch { return citation; }
-    })).then((citations) => {
-      if (!current) return;
-      setTurn({ ...found, answer: { ...found.answer!, citations } });
-      setSelected(citations[0] ?? null);
-    });
-    return () => { current = false; };
-  }, [client, documentId, session, turnId]);
+  }, [documentId, session, turnId]);
 
   useEffect(() => {
     void client.getDocument(documentId).then(setDoc).catch(async (err) => setError(await guard(err)));
@@ -72,7 +87,7 @@ export function AnswerEvidence({ documentId, turnId }: { documentId: string; tur
       <div className="evidence-workspace">
         <section className="evidence-citations" aria-label="Cited passages">
           <div className="section-heading"><h2>Cited passages</h2><span>{turn.answer.citations.length} from {doc?.title || "this PDF"}</span></div>
-          <CitationPanel answer={turn.answer} question={turn.question} filename={doc?.filename || "document.pdf"} selected={selected} onSelect={showCitation} />
+          <CitationPanel answer={turn.answer} question={turn.question} filename={doc?.filename || "document.pdf"} selected={selected} onSelect={showCitation} onExpand={expandCitation} />
         </section>
         <div className="evidence-pdf-column" ref={pdfColumnRef}>
           {selected ? <div className="pdf-panel"><PdfViewer documentId={documentId} filename={doc?.filename || "document.pdf"} page={selected.pdf_page} client={client} large /></div> : <p className="empty">This answer has no cited PDF page to display.</p>}
