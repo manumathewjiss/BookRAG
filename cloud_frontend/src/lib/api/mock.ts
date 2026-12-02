@@ -164,6 +164,9 @@ function buildMockClient(): BookragClient {
       if (!doc) throw new BookragApiError("Document not found.", "not_found", 404);
       return clone(doc);
     },
+    async getPassage(_documentId: string, passageId: string) {
+      return { passage_id: passageId, pdf_page: 1, excerpt: "This is the full mock PDF passage." };
+    },
     async getPdf(id: string) {
       maybeAdvance();
       const doc = docs.get(id);

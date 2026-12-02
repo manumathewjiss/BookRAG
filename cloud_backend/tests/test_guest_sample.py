@@ -16,6 +16,7 @@ class SampleRepo(FakeRepo):
         super().__init__()
         self.retrieval_owners = []
         self.sample_reservations = 0
+        self.passage_id = uuid4()
 
     def ready_sample_document(self, document_id):
         return self.row if document_id == DOC and self.row["status"] == "ready" else None
@@ -30,8 +31,11 @@ class SampleRepo(FakeRepo):
         return super().dense_top(owner, doc, vector, limit)
 
     def passages(self, owner, doc):
-        return [dict(row, pdf_page=1, text="The answer is seven. " * 40)
+        return [dict(row, id=self.passage_id, pdf_page=1, text="The answer is seven. " * 40)
                 for row in super().passages(owner, doc)]
+
+    def passage(self, owner, doc, passage_id):
+        return next((row for row in self.passages(owner, doc) if str(row["id"]) == str(passage_id)), None)
 
 
 def test_shared_sample_is_ready_and_uses_source_passages_but_guest_usage(monkeypatch):
@@ -58,12 +62,15 @@ def test_shared_sample_is_ready_and_uses_source_passages_but_guest_usage(monkeyp
     repeat = guest.post(f"/api/v1/documents/{DOC}/chat", json={"question": "What is the answer?"})
     assert repeat.status_code == 200
     assert repeat.json()["reused_answer"] is True
-    assert len(repeat.json()["citations"][0]["excerpt"]) <= 282
+    assert len(repeat.json()["citations"][0]["excerpt"]) > 282
     assert repo.retrieval_owners == [OWNER]
     assert repo.sample_reservations == 1
-    assert len(answered.json()["citations"][0]["excerpt"]) <= 282
+    assert len(answered.json()["citations"][0]["excerpt"]) > 282
     assert len(repo.saved[0]["citations"][0]["excerpt"]) > 282
     assert answered.json()["citations"][0]["pdf_page"] == 1
+    full = guest.get(f"/api/v1/documents/{DOC}/passages/{answered.json()['citations'][0]['passage_id']}")
+    assert full.status_code == 200
+    assert len(full.json()["excerpt"]) > 282
     another_guest, _, _ = client_for(uuid4(), repo)
     cross_guest_repeat = another_guest.post(
         f"/api/v1/documents/{DOC}/chat", json={"question": "What is the answer?"}

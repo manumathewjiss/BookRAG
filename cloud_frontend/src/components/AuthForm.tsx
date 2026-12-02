@@ -50,7 +50,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
     <div className="auth-wrap">
       <form className="auth-card" onSubmit={onSubmit}>
         <Link className="brand" href="/">
-          BookRAG
+          PagesQ
         </Link>
         <h1>{mode === "login" ? "Sign in" : "Create an account"}</h1>
         <p>

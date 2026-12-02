@@ -14,7 +14,7 @@ export default function HomePage() {
   return (
     <div className="landing">
       <header className="landing-header">
-        <Link className="landing-brand" href="/" aria-label="BookRAG home">Book<span>RAG</span></Link>
+        <Link className="landing-brand" href="/" aria-label="PagesQ home">Pages<span>Q</span></Link>
         <nav aria-label="Account">
           {!loading && <Link className="landing-signin" href={session ? "/library" : "/login"}>{session ? "My library" : "Sign in"}</Link>}
         </nav>
@@ -23,11 +23,11 @@ export default function HomePage() {
       <main className="landing-main">
         <section className="landing-hero" aria-labelledby="landing-title">
           <div className="landing-copy">
-            <p className="landing-kicker"><span aria-hidden="true" /> A reading companion for your PDFs</p>
-            <h1 id="landing-title">Find the answer.<br /><em>See the page.</em></h1>
+            <p className="landing-kicker"><span aria-hidden="true" /> Every PDF has a conversation waiting to happen</p>
+            <h1 id="landing-title">Ask your PDF.<br /><em>See the page.</em></h1>
             <p className="landing-intro">
-              Keep your documents in a private library. Ask a question, get a clear answer,
-              and open the original PDF page behind it.
+              Turn your course material, books, and research PDFs into conversations.
+              Ask questions, explore difficult ideas, and check each answer against the original page.
             </p>
             <div className="landing-actions">
               {!loading && session && <Link className="landing-primary" href={destination}>{actionLabel} <span aria-hidden="true">→</span></Link>}
@@ -40,7 +40,7 @@ export default function HomePage() {
         </section>
       </main>
 
-      <footer className="landing-footer"><span>BookRAG</span><span>Read closely. Ask freely. Verify the source.</span></footer>
+      <footer className="landing-footer"><span>PagesQ</span><span>Read closely. Ask freely. Verify the source.</span></footer>
     </div>
   );
 }

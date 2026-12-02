@@ -70,6 +70,15 @@ describe("UI pieces", () => {
     expect(screen.queryByText("Show full passage")).not.toBeInTheDocument();
   });
 
+  it("shows the rest of a long passage and removes the expand button", async () => {
+    const user = userEvent.setup();
+    const longAnswer = { ...grounded, citations: [{ ...grounded.citations[0], excerpt: `A high-level language is easy to read. ${"Further explanation from this PDF. ".repeat(55)}` }] };
+    const { container } = render(<CitationPanel answer={longAnswer} question="What is a high-level language?" filename="thinkpython.pdf" selected={null} onSelect={() => undefined} />);
+    await user.click(screen.getByRole("button", { name: "Show full passage" }));
+    expect(screen.queryByRole("button", { name: "Show full passage" })).not.toBeInTheDocument();
+    expect(container.querySelector(".full-passage p")?.textContent).toBe(longAnswer.citations[0].excerpt);
+  });
+
   it("labels unverified Sol answers as withheld", () => {
     render(<EvidenceBadge enough={false} status="unverified" />);
     expect(screen.getByText(/Answer withheld/)).toBeInTheDocument();

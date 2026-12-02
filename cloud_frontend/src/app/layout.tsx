@@ -17,8 +17,8 @@ const serif = Cormorant_Garamond({
 });
 
 export const metadata: Metadata = {
-  title: "BookRAG",
-  description: "Private multiuser PDF library and grounded RAG chat.",
+  title: "PagesQ",
+  description: "Ask questions about your PDFs and check answers against the original pages.",
 };
 
 export const viewport = {
