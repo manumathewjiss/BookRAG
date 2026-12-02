@@ -1,8 +1,17 @@
 "use client";
 
+import { useState } from "react";
 import type { Answer, Citation } from "@/lib/api/types";
 import { EvidenceBadge } from "@/components/StatusBadge";
 import { evidencePreview } from "@/lib/chat/display";
+
+function Passage({ excerpt, preview }: { excerpt: string; preview: string | null }) {
+  const [expanded, setExpanded] = useState(false);
+  if (!preview || preview.trim() === excerpt.trim()) return null;
+  return <div className="full-passage">
+    {!expanded ? <button type="button" onClick={() => setExpanded(true)}>Show full passage</button> : <p>{excerpt}</p>}
+  </div>;
+}
 
 export function CitationPanel({
   answer,
@@ -41,7 +50,7 @@ export function CitationPanel({
     <div className="cite-list">
       {answer.citations.map((citation, index) => {
         const active = selected?.passage_id === citation.passage_id;
-        const preview = sampleMode ? citation.excerpt : evidencePreview(citation.excerpt, question, answer.answer);
+        const preview = sampleMode ? citation.excerpt : evidencePreview(citation.excerpt, question, answer.answer) ?? citation.excerpt.split(/\s+/).slice(0, 40).join(" ") + (citation.excerpt.split(/\s+/).length > 40 ? "…" : "");
         return (
           <article key={citation.passage_id} className={`cite-card ${active ? "active" : ""}`}>
             {sampleMode ? <div className="cite-select">
@@ -53,7 +62,7 @@ export function CitationPanel({
               <EvidenceBadge enough={answer.enough_evidence} status={answer.evidence_status} />
               {preview ? <span className="excerpt">{preview}</span> : <span className="excerpt-note">No reliable short excerpt found. Open the full passage to check this citation.</span>}
             </button>}
-            {!sampleMode ? <details className="full-passage"><summary>Show full passage</summary><p>{citation.excerpt}</p></details> : null}
+            {!sampleMode ? <Passage excerpt={citation.excerpt} preview={preview} /> : null}
           </article>
         );
       })}

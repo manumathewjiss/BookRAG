@@ -110,7 +110,7 @@ export function createLiveClient(getToken: AccessTokenProvider): BookragClient {
       response = await fetch(`${base}${path}`, { ...init, headers });
     } catch {
       throw new BookragApiError(
-        "Could not reach the BookRAG API. Check that the backend is running.",
+        "Could not reach the PagesQ API. Check that the backend is running.",
         "network",
         503,
       );
@@ -148,6 +148,12 @@ export function createLiveClient(getToken: AccessTokenProvider): BookragClient {
       if (status !== 200) throw parseApiError(status, body);
       return assertDocument((body as { document: unknown }).document);
     },
+    async getPassage(documentId: string, passageId: string) {
+      const { status, body } = await request(`/api/v1/documents/${encodeURIComponent(documentId)}/passages/${encodeURIComponent(passageId)}`);
+      if (status !== 200) throw parseApiError(status, body);
+      const passage = body as Record<string, unknown>;
+      return { passage_id: String(passage.passage_id), pdf_page: Number(passage.pdf_page), excerpt: String(passage.excerpt) };
+    },
     async getPdf(id: string) {
       const token = await requireLiveToken(getToken);
       let response: Response;
@@ -157,7 +163,7 @@ export function createLiveClient(getToken: AccessTokenProvider): BookragClient {
           cache: "no-store",
         });
       } catch {
-        throw new BookragApiError("Could not reach the BookRAG API.", "network", 503);
+        throw new BookragApiError("Could not reach the PagesQ API.", "network", 503);
       }
       if (!response.ok) throw parseApiError(response.status, await readJson(response));
       if (!(response.headers.get("content-type") || "").includes("application/pdf")) {

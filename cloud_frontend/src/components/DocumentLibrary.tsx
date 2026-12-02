@@ -69,7 +69,7 @@ export function DocumentLibrary() {
       setSelected(created.id);
       setUploadNotice(created.already_exists
         ? "This PDF is already in your library. We opened the existing book; no upload slot was used."
-        : `Added ${created.filename}. BookRAG is preparing it for questions.`);
+        : `Added ${created.filename}. PagesQ is preparing it for questions.`);
     } catch (err) {
       throw new Error(await guard(err));
     }
@@ -123,7 +123,7 @@ export function DocumentLibrary() {
           <div>
             <p className="eyebrow">START HERE</p>
             <h2>Your library starts with a PDF</h2>
-            <p>Upload a digital-text PDF. BookRAG will prepare it for search, then you can ask questions and check answers against the original pages.</p>
+            <p>Upload a digital-text PDF. PagesQ will prepare it for search, then you can ask questions and check answers against the original pages.</p>
           </div>
           <div className="welcome-upload"><UploadDropzone onFile={onUpload} /></div>
         </div>

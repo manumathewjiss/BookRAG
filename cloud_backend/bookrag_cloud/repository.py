@@ -294,6 +294,13 @@ class Repository:
                 "select id,chunk_index,pdf_page,text from passages where owner_id=%s and document_id=%s order by chunk_index", (owner, document_id)
             ).fetchall()
 
+    def passage(self, owner: UUID, document_id: UUID, passage_id: UUID):
+        with self.connection() as conn:
+            return conn.execute(
+                "select id,pdf_page,text from passages where owner_id=%s and document_id=%s and id=%s limit 1",
+                (owner, document_id, passage_id),
+            ).fetchone()
+
     def dense_top(self, owner: UUID, document_id: UUID, vector: list[float], limit: int = 30):
         literal = "[" + ",".join(str(float(x)) for x in vector) + "]"
         with self.connection() as conn:

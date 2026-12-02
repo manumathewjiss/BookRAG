@@ -35,7 +35,18 @@ export function AnswerEvidence({ documentId, turnId }: { documentId: string; tur
     setTurn(found);
     setSelected(found?.answer?.citations[0] ?? null);
     setLoaded(true);
-  }, [documentId, session, turnId]);
+    if (!found?.answer?.citations.length) return;
+    let current = true;
+    void Promise.all(found.answer.citations.map(async (citation) => {
+      try { return await client.getPassage(documentId, citation.passage_id); }
+      catch { return citation; }
+    })).then((citations) => {
+      if (!current) return;
+      setTurn({ ...found, answer: { ...found.answer!, citations } });
+      setSelected(citations[0] ?? null);
+    });
+    return () => { current = false; };
+  }, [client, documentId, session, turnId]);
 
   useEffect(() => {
     void client.getDocument(documentId).then(setDoc).catch(async (err) => setError(await guard(err)));

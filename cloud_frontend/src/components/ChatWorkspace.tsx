@@ -11,6 +11,7 @@ import { useAuth } from "@/lib/auth/AuthProvider";
 import { useApiGuard } from "@/lib/auth/useApiGuard";
 import { loadHistory, saveHistory, type ChatTurn } from "@/lib/chat/history";
 import { displayAnswerText } from "@/lib/chat/display";
+import { buildAnswersText } from "@/lib/chat/export";
 import { ANSWER_LANGUAGES, loadAnswerLanguage, saveAnswerLanguage, loadQuestionLanguage, saveQuestionLanguage, type AnswerLanguage } from "@/lib/chat/answer-language";
 import { DOCUMENT_POLL_MS, MAX_QUESTION_CHARS, MIN_QUESTION_CHARS } from "@/lib/config";
 import { validateQuestion } from "@/lib/pdf/validate";
@@ -34,14 +35,30 @@ export function ChatWorkspace({ documentId }: { documentId: string }) {
   const [transcribing, setTranscribing] = useState(false);
   const [voiceReviewPending, setVoiceReviewPending] = useState(false);
   const [voiceDetectedLanguage, setVoiceDetectedLanguage] = useState<string | null>(null);
+  const [selectedAnswers, setSelectedAnswers] = useState<string[]>([]);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const recordTimerRef = useRef<number | null>(null);
 
   const visibleTurns = turns ?? [];
   const newestFirstTurns = [...visibleTurns].reverse();
+  const completedTurns = visibleTurns.filter((turn) => turn.answer);
+
+  function downloadSelectedAnswers() {
+    const chosen = completedTurns.filter((turn) => selectedAnswers.includes(turn.id));
+    if (!chosen.length) return;
+    const content = buildAnswersText(doc?.title || "PDF answers", chosen);
+    const url = URL.createObjectURL(new Blob([content], { type: "text/plain;charset=utf-8" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `PagesQ-answers-${(doc?.title || "document").replace(/[^\p{L}\p{N}-]+/gu, "-").slice(0, 50)}.txt`;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
   const waitingNotes = [
-    "BookRAG first checks whether this question was answered before.",
-    "For new questions, BookRAG searches passages in this PDF.",
+    "PagesQ first checks whether this question was answered before.",
+    "For new questions, PagesQ searches passages in this PDF.",
     "If support is found, you can open the cited PDF pages.",
   ];
 
@@ -280,7 +297,7 @@ export function ChatWorkspace({ documentId }: { documentId: string }) {
               : "Edit the text above if anything was heard incorrectly. Press Confirm text to continue. Your question will not be sent yet."}</p>
           </div> : null}
           {preview ? <div className="question-preview" role="region" aria-label="Question review">
-            <strong>Check what BookRAG understood</strong>
+            <strong>Check what PagesQ understood</strong>
             {preview.language_warning ? <p className="language-warning">{preview.language_warning}</p> : <>
               <p><span>{ANSWER_LANGUAGES[questionLanguage]} script</span><br />{preview.native_script || "Unclear"}</p>
               <p><span>Is this what you meant? (English meaning)</span><br />{preview.english_meaning || "Unclear"}</p>
@@ -302,10 +319,15 @@ export function ChatWorkspace({ documentId }: { documentId: string }) {
           {error ? <p className="error-card" role="alert">{error}</p> : null}
 
           <div className="section-heading answers-heading"><h2>Answers</h2><span>{visibleTurns.length} {visibleTurns.length === 1 ? "question" : "questions"}</span></div>
+          {completedTurns.length ? <div className="answer-export-controls">
+            <span>Select answers below to download.</span>
+            <button type="button" onClick={downloadSelectedAnswers} disabled={!selectedAnswers.length}>Download selected ({selectedAnswers.length})</button>
+          </div> : null}
           <div className="history">
             {visibleTurns.length === 0 ? <EmptyState title="No questions yet">Ask a question about this PDF. Select Evidence on an answer to check its passages and PDF pages.</EmptyState> : null}
             {newestFirstTurns.map((turn) => (
               <article key={turn.id} className="turn-card">
+                {turn.answer ? <label className="answer-export-select"><input type="checkbox" checked={selectedAnswers.includes(turn.id)} onChange={(event) => setSelectedAnswers((current) => event.target.checked ? [...current, turn.id] : current.filter((id) => id !== turn.id))} /> Include this answer</label> : null}
                 <p className="turn-question">{turn.question}</p>
                 {turn.status === "pending" ? <div className="turn-pending">Answer in progress · Please keep this page open.</div> : null}
                 {turn.status === "error" ? <div className="error-card">{turn.error}</div> : null}

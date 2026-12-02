@@ -95,8 +95,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <div className="app-shell">
       <aside className="sidebar">
         <div>
-          <Link className="brand" href="/library" aria-label="BookRAG library">
-            Book<span>RAG</span>
+          <Link className="brand" href="/library" aria-label="PagesQ library">
+            Pages<span>Q</span>
           </Link>
           <p className="brand-subtitle">Your books.<br />Deeper answers.</p>
           <nav className="side-nav" aria-label="Main">

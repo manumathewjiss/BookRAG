@@ -123,6 +123,7 @@ export interface BookragClient {
   me(): Promise<MeResponse>;
   listDocuments(): Promise<Document[]>;
   getDocument(id: string): Promise<Document>;
+  getPassage(documentId: string, passageId: string): Promise<Citation>;
   getPdf(id: string): Promise<ArrayBuffer>;
   uploadDocument(file: File, title?: string): Promise<UploadedDocument>;
   deleteDocument(id: string): Promise<void>;

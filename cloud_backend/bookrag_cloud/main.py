@@ -255,6 +255,21 @@ def get_document(document_id: UUID, request: Request, owner: UUID = Depends(veri
     return {"document": Document.model_validate(row)}
 
 
+@app.get("/api/v1/documents/{document_id}/passages/{passage_id}")
+def get_passage(document_id: UUID, passage_id: UUID, request: Request,
+                owner: UUID = Depends(verify_access_token), repo: Repository = Depends(get_repo)):
+    row = _readable_document(repo, owner, document_id, is_guest=_is_guest(request))
+    if not row:
+        raise HTTPException(404, "Document not found")
+    if row.get("is_sample") and row["sha256"].lower() != VIEWABLE_SAMPLE_SHA256:
+        raise HTTPException(403, "Full passages are not available for this shared sample")
+    passage = repo.passage(row["owner_id"], document_id, passage_id)
+    if not passage:
+        raise HTTPException(404, "Passage not found")
+    return JSONResponse({"passage_id": str(passage["id"]), "pdf_page": passage["pdf_page"],
+                         "excerpt": passage["text"]}, headers={"Cache-Control": "private, no-store"})
+
+
 @app.get("/api/v1/documents/{document_id}/pdf")
 def get_document_pdf(document_id: UUID, request: Request, owner: UUID = Depends(verify_access_token),
                      repo: Repository = Depends(get_repo), storage: PrivateStorage = Depends(get_storage)):
@@ -448,7 +463,10 @@ def chat(document_id: UUID, payload: ChatRequest, owner: UUID = Depends(verify_a
             answer = _chat_locked(document_id, question, owner, repo, models, payload.answer_language,
                                   is_guest=_is_guest(request), search_question=search_question,
                                   question_language=payload.question_language)
-            return _sample_answer_view(answer, question) if row.get("is_sample") else answer
+            # The approved AM demo permits viewing its PDF pages and full cited passages.
+            if row.get("is_sample") and row["sha256"].lower() != VIEWABLE_SAMPLE_SHA256:
+                return _sample_answer_view(answer, question)
+            return answer
     except AnswerBusy:
         raise HTTPException(503, "An answer is still being prepared; please retry") from None
 
