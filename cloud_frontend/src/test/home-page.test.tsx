@@ -27,4 +27,12 @@ describe("HomePage account action", () => {
     expect(screen.getByRole("link", { name: "My library" })).toHaveAttribute("href", "/library");
     expect(screen.queryByRole("link", { name: /create an account/i })).not.toBeInTheDocument();
   });
+
+  it("explains the product and cites its PDF focus", () => {
+    signedIn = false;
+    render(<HomePage />);
+    expect(screen.getByRole("heading", { name: /every book has a conversation waiting/i })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /a conversation with your reading/i })).toBeInTheDocument();
+    expect(screen.getByText(/open the cited passage and PDF page/i)).toBeInTheDocument();
+  });
 });

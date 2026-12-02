@@ -958,6 +958,35 @@ h1,h2,h3 { color:var(--ink); }
 .evidence-citations .full-passage strong { display:block; color:var(--muted); font-size:.75rem; }
 .answer-export-actions { display:flex; flex-wrap:wrap; gap:8px; }
 
+/* PagesQ introduction and product story. */
+.landing-hero { justify-content:center; text-align:center; min-height:min(780px,calc(100svh - 84px)); }
+.landing-hero::after { right:-8%; bottom:-65%; }
+.landing-copy { width:100%; max-width:1060px; margin-inline:auto; }
+.landing-hero-mark { width:64px; height:64px; display:grid; place-items:center; margin:0 auto 26px; border:1px solid rgba(185,154,96,.75); border-radius:50%; color:#b99a60; font-family:var(--serif); font-size:2.7rem; line-height:1; }
+.landing-kicker { display:block; margin:0 0 26px; color:#b99a60!important; }
+.landing-copy h1 { max-width:none; font-size:clamp(3.7rem,7vw,8rem); line-height:.9; }
+.landing-copy h1 em { color:#e3d9c7; }
+.landing-intro { max-width:700px; margin:34px auto 28px; }
+.landing-actions { justify-content:center; }
+.landing-assurance { margin-top:22px; }
+.landing-about,.landing-features { padding:clamp(76px,9vw,140px) clamp(24px,7vw,150px); }
+.landing-about { display:grid; grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr); gap:clamp(32px,6vw,120px); align-items:start; background:#fff; }
+.landing-section-label { margin:0 0 24px; color:#806844; font-size:.72rem; font-weight:700; letter-spacing:.17em; }
+.landing-about h2,.landing-features h2 { margin:0; color:#382820; font-family:var(--serif); font-size:clamp(2.7rem,4.5vw,5rem); font-weight:500; line-height:.98; letter-spacing:-.035em; }
+.landing-about-body p { max-width:680px; margin:0 0 22px; color:#514740; font-size:clamp(1.05rem,1.4vw,1.25rem); line-height:1.75; }
+.landing-features { display:grid; grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr); gap:clamp(32px,6vw,120px); background:#faf8f5; }
+.landing-feature-list { border-top:1px solid #d8d1c8; }
+.landing-feature-list > div { display:grid; grid-template-columns:42px minmax(0,1fr); column-gap:20px; padding:23px 0; border-bottom:1px solid #d8d1c8; }
+.landing-feature-list span { grid-row:span 2; color:#9a7a48; font-size:.75rem; font-weight:700; }
+.landing-feature-list h3 { margin:0 0 6px; color:#382820; font-family:var(--serif); font-size:1.8rem; font-weight:600; }
+.landing-feature-list p { margin:0; color:#615750; line-height:1.55; }
+@media(max-width:760px) {
+  .landing-hero { min-height:calc(100svh - 70px); padding:70px 24px; }
+  .landing-hero-mark { width:52px; height:52px; font-size:2.2rem; }
+  .landing-copy h1 { font-size:clamp(3.15rem,10vw,5.3rem); }
+  .landing-about,.landing-features { grid-template-columns:1fr; gap:32px; padding:72px 24px; }
+}
+
 /* Book preparation is a timeline rather than three separate cards. */
 .processing-summary { max-width:760px; margin-top:24px; }
 .processing-summary > p { margin:0 0 20px; }
