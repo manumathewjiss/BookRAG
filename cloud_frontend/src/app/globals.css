@@ -674,7 +674,7 @@ a,button,select,input,textarea { transition:color .24s ease,background-color .24
 .voice-question-row .voice-record-button:hover:not(:disabled),.voice-question-row .voice-record-button.is-recording { background:#f2ebe4; border-color:var(--brass); }
 .voice-question-row .voice-record-icon { color:var(--brass-deep); }
 .turn-question { background:#f0ece6; color:var(--ink); }
-.answer-text { color:var(--ink); font-family:var(--sans); font-size:1rem; line-height:1.68; }
+.answer-text { color:var(--ink); font-family:var(--sans); font-size:1rem; line-height:1.68; white-space:pre-wrap; overflow-wrap:anywhere; }
 .metric { background:#f6f3ee; }
 .cite-card:hover,.cite-card.active { border-color:var(--brass); background:#faf6f1; }
 .cite-card .excerpt { background:#f5eee5; font-family:var(--serif); font-size:1.08rem; }
