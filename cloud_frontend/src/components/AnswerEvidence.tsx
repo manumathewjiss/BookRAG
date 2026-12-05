@@ -83,7 +83,7 @@ export function AnswerEvidence({ documentId, turnId }: { documentId: string; tur
         <p className="eyebrow">QUESTION</p>
         <h2>{turn.question}</h2>
         <time className="answer-time" dateTime={turn.answeredAt || turn.createdAt} title={turn.answeredAt ? "Answer generated" : "Question asked"}>
-          {turn.answeredAt ? "Answered " : "Asked "}{new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(turn.answeredAt || turn.createdAt))}
+          {new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(turn.answeredAt || turn.createdAt))}
         </time>
         {isWithheldAnswer(turn.answer) ? <p>The model claimed support without a valid citation, so this answer is withheld.</p> : <AnswerContent text={turn.answer.answer} />}
       </section>

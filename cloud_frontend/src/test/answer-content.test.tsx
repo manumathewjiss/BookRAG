@@ -12,4 +12,10 @@ describe("answer presentation", () => {
     expect(container.textContent).not.toContain("###");
     expect(container.textContent).not.toContain("| ---");
   });
+
+  it("replaces long dashes in displayed answers", () => {
+    const { container } = render(<AnswerContent text="The points targeted—not the needles used." />);
+    expect(container).toHaveTextContent("The points targeted, not the needles used.");
+    expect(container.textContent).not.toContain("—");
+  });
 });
