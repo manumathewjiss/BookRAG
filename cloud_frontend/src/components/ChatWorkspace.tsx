@@ -44,6 +44,7 @@ export function ChatWorkspace({ documentId }: { documentId: string }) {
   const visibleTurns = turns ?? [];
   const newestFirstTurns = [...visibleTurns].reverse();
   const completedTurns = visibleTurns.filter((turn) => turn.answer);
+  const restrictedSample = Boolean(doc?.is_sample && /bhagavad|gita/i.test(`${doc.title} ${doc.filename}`));
 
   function downloadSelectedAnswers() {
     const chosen = completedTurns.filter((turn) => selectedAnswers.includes(turn.id));
@@ -63,7 +64,7 @@ export function ChatWorkspace({ documentId }: { documentId: string }) {
   const waitingNotes = [
     "PagesQ first checks whether this question was answered before.",
     "For new questions, PagesQ searches passages in this PDF.",
-    "If support is found, you can open the cited PDF pages.",
+    restrictedSample ? "If support is found, you can check short cited excerpts and page numbers." : "If support is found, you can open the cited PDF pages.",
   ];
 
   useEffect(() => {
@@ -341,7 +342,7 @@ export function ChatWorkspace({ documentId }: { documentId: string }) {
             </>}
           </div> : null}
           <div className="history">
-            {visibleTurns.length === 0 ? <EmptyState title="No questions yet">Ask a question about this PDF. Select Evidence on an answer to check its passages and PDF pages.</EmptyState> : null}
+            {visibleTurns.length === 0 ? <EmptyState title="No questions yet">{restrictedSample ? "Ask a question about this book. Select Evidence on an answer to check short excerpts and page numbers." : "Ask a question about this PDF. Select Evidence on an answer to check its passages and PDF pages."}</EmptyState> : null}
             {newestFirstTurns.map((turn, index) => (
               <article key={turn.id} className="turn-card">
                 {exportMode && turn.answer ? <label className="answer-export-select"><input type="checkbox" checked={selectedAnswers.includes(turn.id)} onChange={(event) => setSelectedAnswers((current) => event.target.checked ? [...current, turn.id] : current.filter((id) => id !== turn.id))} /> Include this answer</label> : null}
@@ -359,7 +360,7 @@ export function ChatWorkspace({ documentId }: { documentId: string }) {
                       </time>
                     </div>
                     {isWithheldAnswer(turn.answer) ? <p className="answer-text">The model claimed support without a valid citation, so this answer is withheld.</p> : <AnswerContent text={turn.answer.answer} />}
-                    <div className="answer-evidence-action"><Link href={`/chat/${documentId}/evidence/${turn.id}`}>{doc?.is_sample && /bhagavad|gita/i.test(`${doc.title} ${doc.filename}`) ? "View cited excerpts" : "View evidence and PDF"} <span aria-hidden="true">→</span></Link></div>
+                    <div className="answer-evidence-action"><Link href={`/chat/${documentId}/evidence/${turn.id}`}>{restrictedSample ? "View cited excerpts" : "View evidence and PDF"} <span aria-hidden="true">→</span></Link></div>
                   </div>
                 ) : null}
               </article>
