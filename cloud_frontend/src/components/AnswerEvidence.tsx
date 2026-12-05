@@ -68,12 +68,13 @@ export function AnswerEvidence({ documentId, turnId }: { documentId: string; tur
   }, [client, documentId, guard]);
 
   const back = `/chat/${documentId}`;
+  const restrictedSample = Boolean(doc?.is_sample && /bhagavad|gita/i.test(`${doc.title} ${doc.filename}`));
   return <div className="page evidence-page">
     <div className="chat-heading">
       <div>
         <p className="eyebrow"><Link href={back}>Back to questions</Link> <span aria-hidden="true">›</span> Evidence</p>
-        <h1>Evidence and PDF</h1>
-        <p>Check the passages and original page for this answer.</p>
+        <h1>{restrictedSample ? "Evidence" : "Evidence and PDF"}</h1>
+        <p>{restrictedSample ? "Check the cited page references and short excerpts for this answer." : "Check the passages and original page for this answer."}</p>
       </div>
       <Link className="ghost" href={back}>Back to questions</Link>
     </div>
@@ -85,16 +86,17 @@ export function AnswerEvidence({ documentId, turnId }: { documentId: string; tur
         <time className="answer-time" dateTime={turn.answeredAt || turn.createdAt} title={turn.answeredAt ? "Answer generated" : "Question asked"}>
           {new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(turn.answeredAt || turn.createdAt))}
         </time>
+        {typeof turn.durationMs === "number" ? <span className="answer-duration">{turn.answer.reused_answer ? "Retrieved" : "Generated"} in {(turn.durationMs / 1000).toFixed(1)}s</span> : null}
         {isWithheldAnswer(turn.answer) ? <p>The model claimed support without a valid citation, so this answer is withheld.</p> : <AnswerContent text={turn.answer.answer} />}
       </section>
       <div className="evidence-workspace">
         <section className="evidence-citations" aria-label="Cited passages">
           <div className="section-heading"><h2>Cited passages</h2><span>{turn.answer.citations.length} from {doc?.title || "this PDF"}</span></div>
-          <CitationPanel answer={turn.answer} question={turn.question} filename={doc?.filename || "document.pdf"} selected={selected} onSelect={showCitation} onExpand={expandCitation} />
+          <CitationPanel answer={turn.answer} question={turn.question} filename={doc?.filename || "document.pdf"} sampleMode={restrictedSample} selected={selected} onSelect={showCitation} onExpand={restrictedSample ? undefined : expandCitation} />
         </section>
-        <div className="evidence-pdf-column" ref={pdfColumnRef}>
+        {!restrictedSample ? <div className="evidence-pdf-column" ref={pdfColumnRef}>
           {selected ? <div className="pdf-panel"><PdfViewer documentId={documentId} filename={doc?.filename || "document.pdf"} page={selected.pdf_page} client={client} large /></div> : <p className="empty">This answer has no cited PDF page to display.</p>}
-        </div>
+        </div> : null}
       </div>
     </>}
   </div>;

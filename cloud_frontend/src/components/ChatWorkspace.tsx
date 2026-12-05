@@ -12,7 +12,8 @@ import { useAuth } from "@/lib/auth/AuthProvider";
 import { useApiGuard } from "@/lib/auth/useApiGuard";
 import { loadHistory, saveHistory, type ChatTurn } from "@/lib/chat/history";
 import { buildAnswersText } from "@/lib/chat/export";
-import { ANSWER_LANGUAGES, loadAnswerLanguage, saveAnswerLanguage, loadQuestionLanguage, saveQuestionLanguage, type AnswerLanguage } from "@/lib/chat/answer-language";
+import { ANSWER_LANGUAGES, SORTED_LANGUAGE_OPTIONS, loadAnswerLanguage, saveAnswerLanguage, loadQuestionLanguage, saveQuestionLanguage, type AnswerLanguage } from "@/lib/chat/answer-language";
+import { sampleQuestionsFor } from "@/lib/chat/sample-questions";
 import { DOCUMENT_POLL_MS, MAX_QUESTION_CHARS, MIN_QUESTION_CHARS } from "@/lib/config";
 import { validateQuestion } from "@/lib/pdf/validate";
 
@@ -208,11 +209,12 @@ export function ChatWorkspace({ documentId }: { documentId: string }) {
     setBusy(true);
     setWaitSeconds(0);
     setError("");
+    const answerStartedAt = performance.now();
     try {
       const answer = await client.chat(documentId, question.trim(), answerLanguage,
         questionLanguage, preview?.preview_token ?? null);
       setTurns((prev) =>
-        (prev ?? []).map((item) => (item.id === turn.id ? { ...item, status: "ok" as const, answer, answeredAt: new Date().toISOString() } : item)),
+        (prev ?? []).map((item) => (item.id === turn.id ? { ...item, status: "ok" as const, answer, answeredAt: new Date().toISOString(), durationMs: Math.round(performance.now() - answerStartedAt) } : item)),
       );
       window.dispatchEvent(new CustomEvent("bookrag-evidence-ready", { detail: { userId, documentId, turnId: turn.id } }));
       setQuestion("");
@@ -250,11 +252,12 @@ export function ChatWorkspace({ documentId }: { documentId: string }) {
       <div className="chat-desk">
         <main className="chat-main">
           <div className="section-heading"><h2>Ask a question</h2><span>One PDF at a time</span></div>
+          <p className="language-choice-intro">Choose the language for your question and the language you want for the answer.</p>
           <div className="question-language-row">
             <div className="answer-language-picker">
               <label htmlFor="question-language">Question language</label>
               <MotionSelect id="question-language" label="Question language" value={questionLanguage} disabled={busy || recording || transcribing}
-                options={Object.entries(ANSWER_LANGUAGES).map(([code, name]) => ({ value: code, label: name }))} onChange={(value) => {
+                options={SORTED_LANGUAGE_OPTIONS} onChange={(value) => {
                 const next = value as AnswerLanguage;
                 setQuestionLanguage(next);
                 saveQuestionLanguage(userId, next);
@@ -265,7 +268,7 @@ export function ChatWorkspace({ documentId }: { documentId: string }) {
           <div className="answer-language-picker">
             <label htmlFor="answer-language">Answer language</label>
             <MotionSelect id="answer-language" label="Answer language" value={answerLanguage} disabled={busy || recording || transcribing}
-              options={Object.entries(ANSWER_LANGUAGES).map(([code, name]) => ({ value: code, label: name }))} onChange={(value) => {
+              options={SORTED_LANGUAGE_OPTIONS} onChange={(value) => {
               const next = value as AnswerLanguage;
               setAnswerLanguage(next);
               saveAnswerLanguage(userId, next);
@@ -273,6 +276,11 @@ export function ChatWorkspace({ documentId }: { documentId: string }) {
           </div>
           </div>
           <p className="answer-language-note">For another question language, type its words using English letters or its own script. Review the script and English meaning before asking.</p>
+          {doc?.status === "ready" ? <section className="sample-questions" aria-label="Questions to try">
+            <h3>Questions to try</h3>
+            <p>Try one of these questions about this PDF, or write your own below.</p>
+            <ul>{sampleQuestionsFor(doc).map((example) => <li key={example}><button type="button" disabled={busy || recording || transcribing} onClick={() => { setQuestion(example); setPreview(null); setError(""); }}>{example}</button></li>)}</ul>
+          </section> : null}
           <div className="ask-row">
             <textarea
               value={question}
@@ -345,12 +353,13 @@ export function ChatWorkspace({ documentId }: { documentId: string }) {
                     <div className="answer-topline">
                       <span>{ANSWER_LANGUAGES[turn.answer.answer_language ?? turn.answer_language ?? "en"]}</span>
                       {turn.answer.reused_answer ? <span className="badge idle">Previously answered</span> : null}
+                      {typeof turn.durationMs === "number" ? <span className="answer-duration">{turn.answer.reused_answer ? "Retrieved" : "Generated"} in {(turn.durationMs / 1000).toFixed(1)}s</span> : null}
                       <time dateTime={turn.answeredAt || turn.createdAt} title={turn.answeredAt ? "Answer generated" : "Question asked"}>
                         {new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(turn.answeredAt || turn.createdAt))}
                       </time>
                     </div>
                     {isWithheldAnswer(turn.answer) ? <p className="answer-text">The model claimed support without a valid citation, so this answer is withheld.</p> : <AnswerContent text={turn.answer.answer} />}
-                    <div className="answer-evidence-action"><Link href={`/chat/${documentId}/evidence/${turn.id}`}>View evidence and PDF <span aria-hidden="true">→</span></Link></div>
+                    <div className="answer-evidence-action"><Link href={`/chat/${documentId}/evidence/${turn.id}`}>{doc?.is_sample && /bhagavad|gita/i.test(`${doc.title} ${doc.filename}`) ? "View cited excerpts" : "View evidence and PDF"} <span aria-hidden="true">→</span></Link></div>
                   </div>
                 ) : null}
               </article>

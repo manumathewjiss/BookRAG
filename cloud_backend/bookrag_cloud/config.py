@@ -24,6 +24,9 @@ class Settings(BaseSettings):
     # An explicitly approved, already-indexed PDF. Empty disables the guest sample.
     guest_sample_document_id: str = ""
     guest_sample_sha256: str = ""
+    # Optional second shared demo. It remains excerpt-only unless explicitly allowlisted.
+    guest_second_sample_document_id: str = ""
+    guest_second_sample_sha256: str = ""
     # Explicitly set this before exposing a sample to public guest traffic.
     guest_sample_daily_usd_limit: float = 0.0
 

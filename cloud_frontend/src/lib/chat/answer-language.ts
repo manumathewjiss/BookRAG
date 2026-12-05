@@ -46,6 +46,10 @@ export const ANSWER_LANGUAGES = {
 
 export type AnswerLanguage = keyof typeof ANSWER_LANGUAGES;
 
+export const SORTED_LANGUAGE_OPTIONS = Object.entries(ANSWER_LANGUAGES)
+  .map(([value, label]) => ({ value, label }))
+  .sort((a, b) => a.label.localeCompare(b.label, "en"));
+
 export function isAnswerLanguage(value: unknown): value is AnswerLanguage {
   return typeof value === "string" && Object.hasOwn(ANSWER_LANGUAGES, value);
 }

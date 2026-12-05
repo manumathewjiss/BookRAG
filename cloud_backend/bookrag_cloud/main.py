@@ -75,20 +75,37 @@ def get_models() -> HostedModels:
     return HostedModels(settings())
 
 
-def _sample_id() -> UUID | None:
-    configured = settings().guest_sample_document_id.strip()
-    expected_digest = settings().guest_sample_sha256.strip().lower()
+def _configured_sample(configured: str, expected_digest: str) -> UUID | None:
+    configured = configured.strip()
+    expected_digest = expected_digest.strip().lower()
     if not configured or len(expected_digest) != 64 or any(ch not in "0123456789abcdef" for ch in expected_digest):
         return None
     try:
         return UUID(configured)
     except ValueError:
-        logger.error("Invalid GUEST_SAMPLE_DOCUMENT_ID; shared sample disabled")
+        logger.error("Invalid shared sample document ID; sample disabled")
         return None
 
 
+def _sample_id() -> UUID | None:
+    cfg = settings()
+    return _configured_sample(cfg.guest_sample_document_id, cfg.guest_sample_sha256)
+
+
+def _sample_digests() -> dict[UUID, str]:
+    cfg = settings()
+    result: dict[UUID, str] = {}
+    first = _sample_id()
+    if first:
+        result[first] = cfg.guest_sample_sha256.strip().lower()
+    second = _configured_sample(cfg.guest_second_sample_document_id, cfg.guest_second_sample_sha256)
+    if second:
+        result[second] = cfg.guest_second_sample_sha256.strip().lower()
+    return result
+
+
 def _approved_sample(row: dict) -> bool:
-    return row["sha256"].lower() == settings().guest_sample_sha256.strip().lower()
+    return row["sha256"].lower() == _sample_digests().get(row["id"])
 
 
 # Only this professor-provided demo edition may expose its PDF pages to guests.
@@ -102,8 +119,8 @@ def _is_guest(request: Request | None) -> bool:
 
 
 def _readable_document(repo: Repository, owner: UUID, document_id: UUID, *, is_guest: bool) -> dict | None:
-    """Private document first; only one explicitly configured sample is shared."""
-    if document_id == _sample_id():
+    """Private documents plus explicitly configured, verified guest samples."""
+    if document_id in _sample_digests():
         if not is_guest:
             return None
         sample = repo.ready_sample_document(document_id)
@@ -238,12 +255,15 @@ async def upload_document(response: Response, file: UploadFile = File(...), titl
 
 @app.get("/api/v1/documents")
 def list_documents(request: Request, owner: UUID = Depends(verify_access_token), repo: Repository = Depends(get_repo)):
-    sample_id = _sample_id()
-    rows = [dict(row, is_sample=False) for row in repo.list_documents(owner) if row["id"] != sample_id]
-    if _is_guest(request) and sample_id:
-        sample = repo.ready_sample_document(sample_id)
-        if sample and _approved_sample(sample):
-            rows.insert(0, dict(sample, is_sample=True))
+    sample_ids = _sample_digests()
+    rows = [dict(row, is_sample=False) for row in repo.list_documents(owner) if row["id"] not in sample_ids]
+    if _is_guest(request):
+        samples = []
+        for sample_id in sample_ids:
+            sample = repo.ready_sample_document(sample_id)
+            if sample and _approved_sample(sample):
+                samples.append(dict(sample, is_sample=True))
+        rows = samples + rows
     return {"documents": [Document.model_validate(row) for row in rows]}
 
 
@@ -294,7 +314,7 @@ def get_document_pdf(document_id: UUID, request: Request, owner: UUID = Depends(
 @app.delete("/api/v1/documents/{document_id}", status_code=204)
 def delete_document(document_id: UUID, owner: UUID = Depends(verify_access_token),
                     repo: Repository = Depends(get_repo), storage: PrivateStorage = Depends(get_storage)):
-    if document_id == _sample_id():
+    if document_id in _sample_digests():
         raise HTTPException(403, "The demo PDF cannot be removed")
     row = repo.document(owner, document_id)
     if not row:
