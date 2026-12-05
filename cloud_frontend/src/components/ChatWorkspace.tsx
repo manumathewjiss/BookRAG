@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { EmptyState } from "@/components/EmptyState";
+import { AnswerContent } from "@/components/AnswerContent";
 import { MotionSelect } from "@/components/MotionSelect";
 import { StatusBadge } from "@/components/StatusBadge";
 import { getClient } from "@/lib/api";
@@ -10,7 +11,6 @@ import { isWithheldAnswer, type Document, type QuestionPreview } from "@/lib/api
 import { useAuth } from "@/lib/auth/AuthProvider";
 import { useApiGuard } from "@/lib/auth/useApiGuard";
 import { loadHistory, saveHistory, type ChatTurn } from "@/lib/chat/history";
-import { displayAnswerText } from "@/lib/chat/display";
 import { buildAnswersText } from "@/lib/chat/export";
 import { ANSWER_LANGUAGES, loadAnswerLanguage, saveAnswerLanguage, loadQuestionLanguage, saveQuestionLanguage, type AnswerLanguage } from "@/lib/chat/answer-language";
 import { DOCUMENT_POLL_MS, MAX_QUESTION_CHARS, MIN_QUESTION_CHARS } from "@/lib/config";
@@ -212,7 +212,7 @@ export function ChatWorkspace({ documentId }: { documentId: string }) {
       const answer = await client.chat(documentId, question.trim(), answerLanguage,
         questionLanguage, preview?.preview_token ?? null);
       setTurns((prev) =>
-        (prev ?? []).map((item) => (item.id === turn.id ? { ...item, status: "ok" as const, answer } : item)),
+        (prev ?? []).map((item) => (item.id === turn.id ? { ...item, status: "ok" as const, answer, answeredAt: new Date().toISOString() } : item)),
       );
       window.dispatchEvent(new CustomEvent("bookrag-evidence-ready", { detail: { userId, documentId, turnId: turn.id } }));
       setQuestion("");
@@ -345,8 +345,11 @@ export function ChatWorkspace({ documentId }: { documentId: string }) {
                     <div className="answer-topline">
                       <span>{ANSWER_LANGUAGES[turn.answer.answer_language ?? turn.answer_language ?? "en"]}</span>
                       {turn.answer.reused_answer ? <span className="badge idle">Previously answered</span> : null}
+                      <time dateTime={turn.answeredAt || turn.createdAt} title={turn.answeredAt ? "Answer generated" : "Question asked"}>
+                        {turn.answeredAt ? "Answered " : "Asked "}{new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(turn.answeredAt || turn.createdAt))}
+                      </time>
                     </div>
-                    <p className="answer-text">{isWithheldAnswer(turn.answer) ? "The model claimed support without a valid citation, so this answer is withheld." : displayAnswerText(turn.answer.answer)}</p>
+                    {isWithheldAnswer(turn.answer) ? <p className="answer-text">The model claimed support without a valid citation, so this answer is withheld.</p> : <AnswerContent text={turn.answer.answer} />}
                     <div className="answer-evidence-action"><Link href={`/chat/${documentId}/evidence/${turn.id}`}>View evidence and PDF <span aria-hidden="true">→</span></Link></div>
                   </div>
                 ) : null}
