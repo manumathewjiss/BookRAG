@@ -334,10 +334,10 @@ export function ChatWorkspace({ documentId }: { documentId: string }) {
           </div> : null}
           <div className="history">
             {visibleTurns.length === 0 ? <EmptyState title="No questions yet">Ask a question about this PDF. Select Evidence on an answer to check its passages and PDF pages.</EmptyState> : null}
-            {newestFirstTurns.map((turn) => (
+            {newestFirstTurns.map((turn, index) => (
               <article key={turn.id} className="turn-card">
                 {exportMode && turn.answer ? <label className="answer-export-select"><input type="checkbox" checked={selectedAnswers.includes(turn.id)} onChange={(event) => setSelectedAnswers((current) => event.target.checked ? [...current, turn.id] : current.filter((id) => id !== turn.id))} /> Include this answer</label> : null}
-                <p className="turn-question">{turn.question}</p>
+                <div className="turn-question"><span className="turn-number">Question {visibleTurns.length - index}</span><h3>{turn.question}</h3></div>
                 {turn.status === "pending" ? <div className="turn-pending">Answer in progress · Please keep this page open.</div> : null}
                 {turn.status === "error" ? <div className="error-card">{turn.error}</div> : null}
                 {turn.answer ? (
@@ -346,7 +346,7 @@ export function ChatWorkspace({ documentId }: { documentId: string }) {
                       <span>{ANSWER_LANGUAGES[turn.answer.answer_language ?? turn.answer_language ?? "en"]}</span>
                       {turn.answer.reused_answer ? <span className="badge idle">Previously answered</span> : null}
                       <time dateTime={turn.answeredAt || turn.createdAt} title={turn.answeredAt ? "Answer generated" : "Question asked"}>
-                        {turn.answeredAt ? "Answered " : "Asked "}{new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(turn.answeredAt || turn.createdAt))}
+                        {new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(turn.answeredAt || turn.createdAt))}
                       </time>
                     </div>
                     {isWithheldAnswer(turn.answer) ? <p className="answer-text">The model claimed support without a valid citation, so this answer is withheld.</p> : <AnswerContent text={turn.answer.answer} />}
