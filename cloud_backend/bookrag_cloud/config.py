@@ -25,8 +25,8 @@ class Settings(BaseSettings):
     guest_sample_document_id: str = ""
     guest_sample_sha256: str = ""
     # Optional second shared demo. It remains excerpt-only unless explicitly allowlisted.
-    guest_second_sample_document_id: str = ""
-    guest_second_sample_sha256: str = ""
+    guest_second_sample_document_id: str = "f30fe6f8-ee85-44d8-b50f-f9c842d78c9f"
+    guest_second_sample_sha256: str = "d90b9ab35534421205cf396e1262fcc8ce3a1a2467233e1c89ab7e9cddc9ae4f"
     # Explicitly set this before exposing a sample to public guest traffic.
     guest_sample_daily_usd_limit: float = 0.0
 
