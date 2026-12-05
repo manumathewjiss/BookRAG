@@ -17,14 +17,15 @@ describe("HomePage account action", () => {
     signedIn = false;
     render(<HomePage />);
     expect(screen.getByRole("link", { name: /create an account/i })).toHaveAttribute("href", "/signup");
-    expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/login");
+    expect(screen.queryByRole("link", { name: "Sign in" })).not.toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Start using PagesQ" })).toContainElement(screen.getByRole("link", { name: /create an account/i }));
   });
 
   it("sends signed-in readers to their library", () => {
     signedIn = true;
     render(<HomePage />);
     expect(screen.getByRole("link", { name: /open my library/i })).toHaveAttribute("href", "/library");
-    expect(screen.getByRole("link", { name: "My library" })).toHaveAttribute("href", "/library");
+    expect(screen.getByRole("region", { name: "Start using PagesQ" })).toContainElement(screen.getByRole("link", { name: /open my library/i }));
     expect(screen.queryByRole("link", { name: /create an account/i })).not.toBeInTheDocument();
   });
 

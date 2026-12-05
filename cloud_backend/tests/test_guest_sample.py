@@ -1,5 +1,6 @@
 """The configured sample is readable, but remains owned by its uploader."""
 from uuid import uuid4
+from types import SimpleNamespace
 
 from bookrag_cloud import main
 from bookrag_cloud.main import app
@@ -90,6 +91,24 @@ def test_previous_restricted_sample_pdf_stays_unavailable(monkeypatch):
     guest, _, storage = client_for(OTHER, repo)
     storage.download = lambda path: b"%PDF-1.4\nrestricted"
     assert guest.get(f"/api/v1/documents/{DOC}/pdf").status_code == 403
+
+
+def test_second_configured_sample_is_listed_but_pages_stay_restricted(monkeypatch):
+    digest = "a" * 64
+    monkeypatch.setattr(main, "settings", lambda: SimpleNamespace(
+        guest_sample_document_id=str(uuid4()), guest_sample_sha256="b" * 64,
+        guest_second_sample_document_id=str(DOC), guest_second_sample_sha256=digest,
+    ))
+    monkeypatch.setattr(main, "_is_guest", lambda request: True)
+    repo = SampleRepo()
+    repo.row["sha256"] = digest
+    guest, _, _ = client_for(OTHER, repo)
+    listed = guest.get("/api/v1/documents")
+    assert listed.status_code == 200
+    assert [item["id"] for item in listed.json()["documents"]] == [str(DOC)]
+    assert guest.get(f"/api/v1/documents/{DOC}").json()["document"]["is_sample"] is True
+    assert guest.get(f"/api/v1/documents/{DOC}/pdf").status_code == 403
+    assert guest.delete(f"/api/v1/documents/{DOC}").status_code == 403
 
 
 def test_demo_pdf_is_hidden_from_registered_accounts_and_cannot_be_deleted(monkeypatch):

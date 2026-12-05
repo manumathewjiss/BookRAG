@@ -15,9 +15,6 @@ export default function HomePage() {
     <div className="landing">
       <header className="landing-header">
         <Link className="landing-brand" href="/" aria-label="PagesQ home">Pages<span>Q</span></Link>
-        <nav aria-label="Account">
-          {!loading && <Link className="landing-signin" href={session ? "/library" : "/login"}>{session ? "My library" : "Sign in"}</Link>}
-        </nav>
       </header>
 
       <main className="landing-main">
@@ -25,17 +22,11 @@ export default function HomePage() {
           <div className="landing-copy">
             <div className="landing-hero-mark" aria-hidden="true">Q</div>
             <p className="landing-kicker">Conversational Intelligence · Knowledge without limits</p>
-            <h1 id="landing-title">Every book has a<br /><em>conversation waiting to happen.</em></h1>
+            <h1 id="landing-title">Every book has a<br />conversation waiting to happen.</h1>
             <p className="landing-intro">
               Don&apos;t just read information. Interact with it. Ask questions about your books and documents,
               get answers based on their content, and explore the ideas inside them.
             </p>
-            <div className="landing-actions">
-              {!loading && session && <Link className="landing-primary" href={destination}>{actionLabel} <span aria-hidden="true">→</span></Link>}
-              {!loading && !session && guestAvailable && <GuestAccessButton className="landing-primary" />}
-              {!loading && !session && <Link className={guestAvailable ? "landing-secondary" : "landing-primary"} href={destination}>{actionLabel}{!guestAvailable && <span aria-hidden="true">→</span>}</Link>}
-            </div>
-            {!loading && !session && guestAvailable && <p className="landing-guest-note">No account needed. Your guest library stays in this browser.</p>}
             <p className="landing-assurance">Don&apos;t just read. Interact with knowledge.</p>
           </div>
         </section>
@@ -61,6 +52,16 @@ export default function HomePage() {
             <div><span>04</span><h3>Explore difficult ideas</h3><p>Ask follow-up questions to understand topics that need more explanation.</p></div>
             <div><span>05</span><h3>Discover knowledge faster</h3><p>Find what matters without searching through endless pages yourself.</p></div>
           </div>
+        </section>
+        <section className="landing-final-cta" aria-label="Start using PagesQ">
+          <h2>Start a conversation with your books.</h2>
+          <p>Choose how you would like to begin.</p>
+          <div className="landing-actions">
+            {!loading && session && <Link className="landing-primary" href={destination}>{actionLabel} <span aria-hidden="true">→</span></Link>}
+            {!loading && !session && guestAvailable && <GuestAccessButton className="landing-primary" />}
+            {!loading && !session && <Link className={guestAvailable ? "landing-secondary" : "landing-primary"} href={destination}>{actionLabel}{!guestAvailable && <span aria-hidden="true">→</span>}</Link>}
+          </div>
+          {!loading && !session && guestAvailable && <p className="landing-guest-note">No account needed. Your guest library stays in this browser.</p>}
         </section>
       </main>
 
