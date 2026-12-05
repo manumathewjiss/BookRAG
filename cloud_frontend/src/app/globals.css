@@ -1045,18 +1045,18 @@ h1,h2,h3 { color:var(--ink); }
 .motion-select-trigger[aria-expanded="true"],
 .compact-upload .ghost:hover:not(:disabled) { border-color:#80868c; }
 
-/* Numbered questions with a restrained silver answer surface. */
+/* Numbered questions with a light grey heading and white answer surface. */
 .history { gap:18px; }
-.turn-card { border:1px solid #cfd3d6; border-radius:0; box-shadow:none; background:#f5f6f7; }
-.turn-question { display:flex; align-items:baseline; gap:16px; padding:16px 18px; border-bottom:1px solid #cfd3d6; background:#eef0f2; color:#4b5563; }
+.turn-card { border:1px solid #cfd3d6; border-radius:0; box-shadow:none; background:#fff; }
+.turn-question { display:flex; align-items:baseline; gap:16px; padding:16px 18px; border-bottom:1px solid #cfd3d6; background:#F3F4F6; color:#4b5563; }
 .turn-question h3 { margin:0; color:#4b5563; font-family:var(--sans); font-size:1rem; font-weight:700; line-height:1.45; }
 .turn-number { flex:none; color:#59636d; font-size:.7rem; font-weight:750; letter-spacing:.1em; text-transform:uppercase; }
-.answer-card { background:#f5f6f7; }
+.answer-card { background:#fff; }
 .answer-content h1,.answer-content h2,.answer-content h3,.answer-content h4 { color:#382820; }
 .answer-table-scroll { max-width:100%; overflow-x:auto; margin:.5rem 0 1.15rem; }
 .answer-content table { display:table; min-width:690px; margin:0; }
-.answer-content th { background:#e8ebee; }
+.answer-content th { background:#fff; }
 .answer-content th:first-child { min-width:92px; white-space:nowrap; }
-.evidence-answer-summary { background:#f5f6f7; border-left-color:#aeb5bb; }
+.evidence-answer-summary { background:#fff; border-left-color:#aeb5bb; }
 .evidence-answer-summary h2 { color:#4b5563; }
 @media(max-width:600px) { .turn-question { display:block; }.turn-number { display:block; margin-bottom:6px; } }
