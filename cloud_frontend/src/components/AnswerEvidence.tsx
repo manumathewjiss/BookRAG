@@ -3,13 +3,13 @@
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CitationPanel } from "@/components/CitationPanel";
+import { AnswerContent } from "@/components/AnswerContent";
 import { PdfViewer } from "@/components/PdfViewer";
 import { getClient } from "@/lib/api";
 import { isWithheldAnswer, type Citation, type Document } from "@/lib/api/types";
 import { useAuth } from "@/lib/auth/AuthProvider";
 import { useApiGuard } from "@/lib/auth/useApiGuard";
 import { loadHistory, type ChatTurn } from "@/lib/chat/history";
-import { displayAnswerText } from "@/lib/chat/display";
 
 export function AnswerEvidence({ documentId, turnId }: { documentId: string; turnId: string }) {
   const { getAccessToken, session } = useAuth();
@@ -82,7 +82,10 @@ export function AnswerEvidence({ documentId, turnId }: { documentId: string; tur
       <section className="evidence-answer-summary" aria-label="Selected answer">
         <p className="eyebrow">QUESTION</p>
         <h2>{turn.question}</h2>
-        <p>{isWithheldAnswer(turn.answer) ? "The model claimed support without a valid citation, so this answer is withheld." : displayAnswerText(turn.answer.answer)}</p>
+        <time className="answer-time" dateTime={turn.answeredAt || turn.createdAt} title={turn.answeredAt ? "Answer generated" : "Question asked"}>
+          {turn.answeredAt ? "Answered " : "Asked "}{new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(turn.answeredAt || turn.createdAt))}
+        </time>
+        {isWithheldAnswer(turn.answer) ? <p>The model claimed support without a valid citation, so this answer is withheld.</p> : <AnswerContent text={turn.answer.answer} />}
       </section>
       <div className="evidence-workspace">
         <section className="evidence-citations" aria-label="Cited passages">

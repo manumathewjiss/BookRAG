@@ -6,6 +6,7 @@ export interface ChatTurn {
   question: string;
   answer_language?: AnswerLanguage;
   createdAt: string;
+  answeredAt?: string;
   status: "pending" | "ok" | "error";
   answer?: Answer;
   error?: string;
