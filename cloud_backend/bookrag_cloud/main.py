@@ -108,10 +108,11 @@ def _approved_sample(row: dict) -> bool:
     return row["sha256"].lower() == _sample_digests().get(row["id"])
 
 
-# Only this professor-provided demo edition may expose its PDF pages to guests.
-# Keeping the digest here prevents the previous restricted Gita sample from
-# becoming downloadable if code deploys before the sample ID is switched.
-VIEWABLE_SAMPLE_SHA256 = "bd88fadccbb3554ee220d92ebfbc1d4fc3674c217fa223868bb8408aefe37a60"
+# Only these two approved demo editions may expose their PDF pages to guests.
+VIEWABLE_SAMPLE_SHA256 = frozenset({
+    "bd88fadccbb3554ee220d92ebfbc1d4fc3674c217fa223868bb8408aefe37a60",  # AM systems
+    "d90b9ab35534421205cf396e1262fcc8ce3a1a2467233e1c89ab7e9cddc9ae4f",  # Bhagavad Gita
+})
 
 
 def _is_guest(request: Request | None) -> bool:
@@ -281,7 +282,7 @@ def get_passage(document_id: UUID, passage_id: UUID, request: Request,
     row = _readable_document(repo, owner, document_id, is_guest=_is_guest(request))
     if not row:
         raise HTTPException(404, "Document not found")
-    if row.get("is_sample") and row["sha256"].lower() != VIEWABLE_SAMPLE_SHA256:
+    if row.get("is_sample") and row["sha256"].lower() not in VIEWABLE_SAMPLE_SHA256:
         raise HTTPException(403, "Full passages are not available for this shared sample")
     passage = repo.passage(row["owner_id"], document_id, passage_id)
     if not passage:
@@ -297,7 +298,7 @@ def get_document_pdf(document_id: UUID, request: Request, owner: UUID = Depends(
     row = _readable_document(repo, owner, document_id, is_guest=_is_guest(request))
     if not row:
         raise HTTPException(404, "Document not found")
-    if row.get("is_sample") and row["sha256"].lower() != VIEWABLE_SAMPLE_SHA256:
+    if row.get("is_sample") and row["sha256"].lower() not in VIEWABLE_SAMPLE_SHA256:
         raise HTTPException(403, "PDF pages are not available for this shared sample")
     try:
         data = storage.download(row["storage_path"])
@@ -483,8 +484,8 @@ def chat(document_id: UUID, payload: ChatRequest, owner: UUID = Depends(verify_a
             answer = _chat_locked(document_id, question, owner, repo, models, payload.answer_language,
                                   is_guest=_is_guest(request), search_question=search_question,
                                   question_language=payload.question_language)
-            # The approved AM demo permits viewing its PDF pages and full cited passages.
-            if row.get("is_sample") and row["sha256"].lower() != VIEWABLE_SAMPLE_SHA256:
+            # Approved demos permit viewing PDF pages and full cited passages.
+            if row.get("is_sample") and row["sha256"].lower() not in VIEWABLE_SAMPLE_SHA256:
                 return _sample_answer_view(answer, question)
             return answer
     except AnswerBusy:

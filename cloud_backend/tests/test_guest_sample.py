@@ -44,7 +44,7 @@ def test_shared_sample_is_ready_and_uses_source_passages_but_guest_usage(monkeyp
     monkeypatch.setattr(main, "_approved_sample", lambda row: True)
     monkeypatch.setattr(main, "_is_guest", lambda request: True)
     repo = SampleRepo()
-    repo.row["sha256"] = main.VIEWABLE_SAMPLE_SHA256
+    repo.row["sha256"] = next(iter(main.VIEWABLE_SAMPLE_SHA256))
     guest, _, storage = client_for(OTHER, repo)
     storage.download = lambda path: b"%PDF-1.4\nshared demo"
     listed = guest.get("/api/v1/documents")
@@ -83,7 +83,7 @@ def test_shared_sample_is_ready_and_uses_source_passages_but_guest_usage(monkeyp
     assert repo.row["status"] == "ready"
 
 
-def test_previous_restricted_sample_pdf_stays_unavailable(monkeypatch):
+def test_unapproved_sample_pdf_stays_unavailable(monkeypatch):
     monkeypatch.setattr(main, "_sample_id", lambda: DOC)
     monkeypatch.setattr(main, "_approved_sample", lambda row: True)
     monkeypatch.setattr(main, "_is_guest", lambda request: True)
@@ -93,8 +93,8 @@ def test_previous_restricted_sample_pdf_stays_unavailable(monkeypatch):
     assert guest.get(f"/api/v1/documents/{DOC}/pdf").status_code == 403
 
 
-def test_second_configured_sample_is_listed_but_pages_stay_restricted(monkeypatch):
-    digest = "a" * 64
+def test_second_configured_gita_sample_can_show_pages(monkeypatch):
+    digest = "d90b9ab35534421205cf396e1262fcc8ce3a1a2467233e1c89ab7e9cddc9ae4f"
     monkeypatch.setattr(main, "settings", lambda: SimpleNamespace(
         guest_sample_document_id=str(uuid4()), guest_sample_sha256="b" * 64,
         guest_second_sample_document_id=str(DOC), guest_second_sample_sha256=digest,
@@ -102,12 +102,14 @@ def test_second_configured_sample_is_listed_but_pages_stay_restricted(monkeypatc
     monkeypatch.setattr(main, "_is_guest", lambda request: True)
     repo = SampleRepo()
     repo.row["sha256"] = digest
-    guest, _, _ = client_for(OTHER, repo)
+    guest, _, storage = client_for(OTHER, repo)
+    storage.download = lambda path: b"%PDF-1.4\nshared Gita demo"
     listed = guest.get("/api/v1/documents")
     assert listed.status_code == 200
     assert [item["id"] for item in listed.json()["documents"]] == [str(DOC)]
     assert guest.get(f"/api/v1/documents/{DOC}").json()["document"]["is_sample"] is True
-    assert guest.get(f"/api/v1/documents/{DOC}/pdf").status_code == 403
+    assert guest.get(f"/api/v1/documents/{DOC}/pdf").status_code == 200
+    assert guest.get(f"/api/v1/documents/{DOC}/passages/{repo.passage_id}").status_code == 200
     assert guest.delete(f"/api/v1/documents/{DOC}").status_code == 403
 
 

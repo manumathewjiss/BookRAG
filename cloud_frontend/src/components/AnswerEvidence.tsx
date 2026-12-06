@@ -68,7 +68,7 @@ export function AnswerEvidence({ documentId, turnId }: { documentId: string; tur
   }, [client, documentId, guard]);
 
   const back = `/chat/${documentId}`;
-  const restrictedSample = Boolean(doc?.is_sample && /bhagavad|gita/i.test(`${doc.title} ${doc.filename}`));
+  const restrictedSample = false;
   return <div className="page evidence-page">
     <div className="chat-heading">
       <div>

@@ -187,7 +187,7 @@ Render references: [Blueprint specification](https://render.com/docs/blueprint-s
 
 ### Optional second shared demo
 
-The previously used Bhagavad Gita document ID and its PDF SHA-256 are configured as the second nondeletable demo. The backend checks that its existing record is ready and matches the hash before showing it to guests. If that record is no longer available, set `GUEST_SECOND_SAMPLE_DOCUMENT_ID` to the UUID of another already indexed, ready copy of the same file, or leave it empty to disable this demo. This edition is copy restricted, so the shared demo exposes short cited excerpts and page numbers, while full passage and PDF downloads remain blocked. Do not point this setting at an unrelated document or publish the file without distribution rights.
+The Bhagavad Gita document ID and its PDF SHA-256 are configured as the second nondeletable demo. The backend checks that its existing record is ready and matches the hash before showing it to guests. If that record is no longer available, set `GUEST_SECOND_SAMPLE_DOCUMENT_ID` to the UUID of another already indexed, ready copy of the same file, or leave it empty to disable this demo. The approved edition exposes cited pages and full passages like the AM demo. Do not point this setting at an unrelated document; publication requires distribution rights.
 
 ## Known verification boundary
 

@@ -44,7 +44,7 @@ export function ChatWorkspace({ documentId }: { documentId: string }) {
   const visibleTurns = turns ?? [];
   const newestFirstTurns = [...visibleTurns].reverse();
   const completedTurns = visibleTurns.filter((turn) => turn.answer);
-  const restrictedSample = Boolean(doc?.is_sample && /bhagavad|gita/i.test(`${doc.title} ${doc.filename}`));
+  const restrictedSample = false;
 
   function downloadSelectedAnswers() {
     const chosen = completedTurns.filter((turn) => selectedAnswers.includes(turn.id));
