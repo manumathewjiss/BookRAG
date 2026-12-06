@@ -145,9 +145,7 @@ export function DocumentLibrary() {
             <p className="document-detail-meta">{selectedDoc.filename}{selectedDoc.page_count > 0 ? ` · ${selectedDoc.page_count} PDF pages` : ""}{selectedDoc.passage_count > 0 ? ` · ${selectedDoc.passage_count} passages` : ""}</p>
             {selectedDoc.error ? <p className="error-card">{selectedDoc.error}</p> : null}
             {selectedDoc.status === "ready" ? <p className="document-detail-description">{selectedDoc.is_sample
-              ? /bhagavad|gita/i.test(`${selectedDoc.title} ${selectedDoc.filename}`)
-                ? "This shared demo is ready to try. Answers include short cited excerpts; full PDF pages are restricted for this edition. You can add or remove your own PDFs. The shared demo cannot be removed."
-                : "This demo PDF is ready to try. You can open cited pages and add or remove your own PDFs. The shared demo book cannot be removed."
+              ? "This demo PDF is ready to try. You can open cited pages and add or remove your own PDFs. The shared demo book cannot be removed."
               : "Your PDF is ready. Open it to ask a question and check the cited page."}</p> : null}
             {selectedDoc.status === "queued" || selectedDoc.status === "processing" ? (
               <div className="processing-summary" aria-label="PDF processing progress" role="status">
