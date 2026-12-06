@@ -59,6 +59,14 @@ export function DocumentLibrary() {
   }, [docs, refresh]);
 
   const selectedDoc = docs.find((doc) => doc.id === selected) || null;
+  const selectedDocumentId = selectedDoc?.id;
+
+  useEffect(() => {
+    if (!selectedDocumentId || !session?.user.id) return;
+    window.dispatchEvent(new CustomEvent("bookrag-selected-document", {
+      detail: { userId: session.user.id, documentId: selectedDocumentId },
+    }));
+  }, [selectedDocumentId, session?.user.id]);
 
   async function onUpload(file: File) {
     setError("");
