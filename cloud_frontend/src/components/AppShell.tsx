@@ -61,10 +61,27 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     if (!userId) return;
     function evidenceReady(event: Event) {
       const detail = (event as CustomEvent<{ userId: string; documentId: string; turnId: string }>).detail;
-      if (detail.userId === userId) setLastEvidencePath(`/chat/${detail.documentId}/evidence/${detail.turnId}`);
+      const activeId = /^\/chat\/([0-9a-f-]{36})(?:\/|$)/i.exec(pathname)?.[1]
+        ?? sessionStorage.getItem(`bookrag-last-chat:${userId}`);
+      if (detail.userId === userId && detail.documentId === activeId) {
+        setLastEvidencePath(`/chat/${detail.documentId}/evidence/${detail.turnId}`);
+      }
     }
     window.addEventListener("bookrag-evidence-ready", evidenceReady);
     return () => window.removeEventListener("bookrag-evidence-ready", evidenceReady);
+  }, [pathname, userId]);
+
+  useEffect(() => {
+    if (!userId) return;
+    function selectedDocument(event: Event) {
+      const detail = (event as CustomEvent<{ userId: string; documentId: string }>).detail;
+      if (detail.userId !== userId || !detail.documentId) return;
+      sessionStorage.setItem(`bookrag-last-chat:${userId}`, detail.documentId);
+      setLastChatId(detail.documentId);
+      setLastEvidencePath(latestEvidencePath(userId!, detail.documentId));
+    }
+    window.addEventListener("bookrag-selected-document", selectedDocument);
+    return () => window.removeEventListener("bookrag-selected-document", selectedDocument);
   }, [userId]);
 
   useEffect(() => {
@@ -124,7 +141,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </aside>
       <div className="shell-content">
         <header className="mobile-topbar">
-          <Link className="brand" href="/library">Book<span>RAG</span></Link>
+          <Link className="brand" href="/library">Pages<span>Q</span></Link>
           <nav className="mobile-main-nav" aria-label="Main">
             <Link href="/library" aria-current={pathname.startsWith("/library") ? "page" : undefined}>Library</Link>
             <Link href={lastChatId ? `/chat/${lastChatId}` : "/library#books"} aria-current={pathname.startsWith("/chat/") && !pathname.includes("/evidence/") ? "page" : undefined}>Ask</Link>

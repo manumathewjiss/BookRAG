@@ -76,6 +76,40 @@ describe("AppShell", () => {
     pathname = "/library";
   });
 
+  it("keeps Evidence tied to the selected PDF when another PDF has answers", () => {
+    const gitaId = "f30fe6f8-ee85-44d8-b50f-f9c842d78c9f";
+    const amId = "fedb7c1a-3ee9-4c58-9cfb-4875af378569";
+    saveHistory("user-1", gitaId, [{
+      id: "gita-answer", question: "What is the Gita about?", createdAt: "2026-12-05T00:00:00Z", status: "ok",
+      answer: { answer: "A teaching.", enough_evidence: true, evidence_status: "direct_answer", citations: [],
+        timings_ms: { search: 0, rerank: 0, answer: 0 }, usage: { input_tokens: 0, output_tokens: 0, estimated_usd: 0 } },
+    }]);
+    pathname = `/chat/${gitaId}`;
+    const view = render(<AppShell><p>Gita</p></AppShell>);
+    expect(sideNavigation().getByRole("link", { name: "Evidence" })).toHaveAttribute("href", `/chat/${gitaId}/evidence/gita-answer`);
+    pathname = `/chat/${amId}`;
+    view.rerender(<AppShell><p>AM book</p></AppShell>);
+    expect(sideNavigation().queryByRole("link", { name: "Evidence" })).not.toBeInTheDocument();
+    act(() => window.dispatchEvent(new CustomEvent("bookrag-evidence-ready", {
+      detail: { userId: "user-1", documentId: gitaId, turnId: "gita-answer" },
+    })));
+    expect(sideNavigation().queryByRole("link", { name: "Evidence" })).not.toBeInTheDocument();
+    pathname = "/library";
+    view.rerender(<AppShell><p>Library</p></AppShell>);
+    act(() => window.dispatchEvent(new CustomEvent("bookrag-selected-document", {
+      detail: { userId: "user-1", documentId: gitaId },
+    })));
+    expect(sideNavigation().getByRole("link", { name: "Evidence" })).toHaveAttribute("href", `/chat/${gitaId}/evidence/gita-answer`);
+    act(() => window.dispatchEvent(new CustomEvent("bookrag-selected-document", {
+      detail: { userId: "user-1", documentId: amId },
+    })));
+    expect(sideNavigation().queryByRole("link", { name: "Evidence" })).not.toBeInTheDocument();
+    view.unmount();
+    localStorage.clear();
+    sessionStorage.clear();
+    pathname = "/library";
+  });
+
   it("logs out and returns to sign-in", async () => {
     const user = userEvent.setup();
     render(
