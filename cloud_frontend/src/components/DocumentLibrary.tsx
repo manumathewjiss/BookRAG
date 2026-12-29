@@ -19,6 +19,7 @@ export function DocumentLibrary() {
   const [docs, setDocs] = useState<Document[]>([]);
   const [me, setMe] = useState<MeResponse | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
+  const [chosenIds, setChosenIds] = useState<string[]>([]);
   const [error, setError] = useState("");
   const [uploadNotice, setUploadNotice] = useState("");
   const [pendingDelete, setPendingDelete] = useState<Document | null>(null);
@@ -60,6 +61,18 @@ export function DocumentLibrary() {
 
   const selectedDoc = docs.find((doc) => doc.id === selected) || null;
   const selectedDocumentId = selectedDoc?.id;
+  const readyDocs = docs.filter((doc) => doc.status === "ready");
+  const askSelectedHref = chosenIds.length
+    ? `/chat/${chosenIds[0]}?pdfs=${encodeURIComponent(chosenIds.join(","))}`
+    : null;
+
+  useEffect(() => {
+    setChosenIds(selectedDoc?.status === "ready" ? [selectedDoc.id] : []);
+  }, [selectedDocumentId, selectedDoc?.status]);
+
+  useEffect(() => {
+    setChosenIds((current) => current.filter((id) => readyDocs.some((doc) => doc.id === id)));
+  }, [docs]);
 
   useEffect(() => {
     if (!selectedDocumentId || !session?.user.id) return;
@@ -103,7 +116,7 @@ export function DocumentLibrary() {
         <div>
           <p className="eyebrow">YOUR PRIVATE COLLECTION</p>
           <h1>Personal Library</h1>
-          <p>Upload a PDF, then ask questions with passages and page citations from that book.</p>
+          <p>Upload PDFs, then ask questions using one book or a selection from your library.</p>
         </div>
         <div className="usage" aria-label="Daily usage">
           <span>Uploads {me?.daily_uploads_used ?? "—"}/{DAILY_UPLOAD_LIMIT}</span>
@@ -124,6 +137,22 @@ export function DocumentLibrary() {
       </div> : null}
 
       {uploadNotice ? <p className="library-upload-notice" role="status">{uploadNotice}</p> : null}
+
+      {readyDocs.length > 1 ? <section className="library-multi-select" aria-label="Choose PDFs for a question">
+        <div className="library-multi-heading">
+          <div><p className="eyebrow">ASK ACROSS YOUR LIBRARY</p><h2>Choose PDFs for a question</h2>
+            <p>Select up to five ready PDFs. PagesQ will answer from the ones you choose.</p></div>
+          {askSelectedHref ? <Link className="primary" href={askSelectedHref}>Ask {chosenIds.length === 1 ? "this PDF" : `${chosenIds.length} PDFs`} <span aria-hidden="true">→</span></Link> : null}
+        </div>
+        <div className="library-multi-list">{readyDocs.map((item) => (
+          <label key={item.id}><input type="checkbox" checked={chosenIds.includes(item.id)}
+            disabled={!chosenIds.includes(item.id) && chosenIds.length >= 5}
+            onChange={(event) => setChosenIds((ids) => event.target.checked
+              ? [...ids, item.id] : ids.filter((id) => id !== item.id))} />
+            <span>{item.title}{item.is_sample ? " · Demo PDF" : ""}</span></label>
+        ))}</div>
+        {!chosenIds.length ? <p className="library-multi-hint">Select at least one PDF to ask a question.</p> : null}
+      </section> : null}
 
       {loading ? <p className="status pulse">Loading documents…</p> : null}
       {!loading && docs.length === 0 ? (
@@ -162,7 +191,7 @@ export function DocumentLibrary() {
           </div>
           <div className="document-detail-action">
             <StatusBadge status={selectedDoc.status} />
-            {selectedDoc.status === "ready" ? <Link className="primary" href={`/chat/${selectedDoc.id}`}>Ask a question <span aria-hidden="true">→</span></Link> : null}
+            {selectedDoc.status === "ready" ? <Link className="primary" href={`/chat/${selectedDoc.id}`}>Ask this PDF <span aria-hidden="true">→</span></Link> : null}
             {!selectedDoc.is_sample ? <button type="button" className="book-delete" aria-label={`Remove ${selectedDoc.title}`} onClick={() => setPendingDelete(selectedDoc)}>Remove PDF</button> : null}
           </div>
         </section>
