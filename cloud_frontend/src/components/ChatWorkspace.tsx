@@ -135,12 +135,19 @@ export function ChatWorkspace({ documentId }: { documentId: string }) {
 
   useEffect(() => {
     setTurns(loadHistory(userId, documentId));
-    setSelectedIds([documentId]);
+    const requested = new URLSearchParams(window.location.search).get("pdfs")?.split(",").filter(Boolean) || [];
+    setSelectedIds(requested.length ? [...new Set(requested)].slice(0, 5) : [documentId]);
   }, [documentId, userId]);
 
   useEffect(() => {
-    void client.listDocuments().then(setAvailableDocs).catch(() => setAvailableDocs([]));
-  }, [client]);
+    void client.listDocuments().then((next) => {
+      setAvailableDocs(next);
+      setSelectedIds((ids) => {
+        const valid = ids.filter((id) => next.some((item) => item.id === id && item.status === "ready")).slice(0, 5);
+        return valid.length ? valid : [documentId];
+      });
+    }).catch(() => setAvailableDocs([]));
+  }, [client, documentId]);
 
   useEffect(() => {
     setAnswerLanguage(loadAnswerLanguage(userId));

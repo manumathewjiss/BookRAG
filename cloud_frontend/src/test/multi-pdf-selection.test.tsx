@@ -27,7 +27,15 @@ vi.mock("@/lib/auth/useApiGuard", () => ({ useApiGuard: () => async (error: Erro
 
 import { ChatWorkspace } from "@/components/ChatWorkspace";
 
-beforeEach(() => { localStorage.clear(); chat.mockClear(); });
+beforeEach(() => { localStorage.clear(); chat.mockClear(); window.history.replaceState({}, "", "/chat/project"); });
+
+it("opens the Ask page with the PDF set chosen in Library", async () => {
+  window.history.replaceState({}, "", "/chat/resume?pdfs=resume%2Cproject");
+  render(<ChatWorkspace documentId="resume" />);
+  expect(await screen.findByRole("checkbox", { name: "Project Documentations" })).toBeChecked();
+  expect(screen.getByRole("checkbox", { name: "Manu Mathew Jiss Resume" })).toBeChecked();
+  expect(screen.getByText("2 PDFs selected")).toBeInTheDocument();
+});
 
 it("lets a reader exclude the opened PDF and cites the one selected PDF", async () => {
   const user = userEvent.setup();
