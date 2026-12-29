@@ -43,3 +43,15 @@ def fuse(dense: list[dict], lexical: list[dict], limit: int = 20) -> list[dict]:
             by_id[key] = p
             scores[key] = scores.get(key, 0.0) + 1 / (60 + position)
     return [by_id[key] for key in sorted(scores, key=lambda key: (-scores[key], by_id[key]["chunk_index"]))[:limit]]
+
+
+def cover_selected_sources(reranked: list[dict], document_ids: list, limit: int = 5) -> list[dict]:
+    """Keep the strongest passage from each selected PDF in the answer context."""
+    first_by_document = {}
+    for passage in reranked:
+        first_by_document.setdefault(passage["document_id"], passage)
+    required = {first_by_document[doc_id]["id"] for doc_id in document_ids if doc_id in first_by_document}
+    chosen = [passage for passage in reranked if passage["id"] in required]
+    chosen_ids = {passage["id"] for passage in chosen}
+    chosen.extend(passage for passage in reranked if passage["id"] not in chosen_ids)
+    return chosen[:limit]
