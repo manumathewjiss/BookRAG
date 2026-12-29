@@ -33,6 +33,7 @@ function Passage({ citation, preview, onExpand }: { citation: Citation; preview:
 export function CitationPanel({
   answer,
   filename,
+  filenames,
   sampleMode = false,
   selected,
   onSelect,
@@ -41,6 +42,7 @@ export function CitationPanel({
   answer: Answer | null;
   question: string;
   filename: string;
+  filenames?: Record<string, string>;
   sampleMode?: boolean;
   selected: Citation | null;
   onSelect: (citation: Citation) => void;
@@ -73,11 +75,11 @@ export function CitationPanel({
         return (
           <article key={citation.passage_id} className={`cite-card ${active ? "active" : ""}`}>
             {sampleMode ? <div className="cite-select">
-              <span className="cite-heading"><strong>{filename} · p. {citation.pdf_page}</strong><span>{index + 1}/{answer.citations.length}</span></span>
+              <span className="cite-heading"><strong>{(citation.document_id && filenames?.[citation.document_id]) || filename} · p. {citation.pdf_page}</strong><span>{index + 1}/{answer.citations.length}</span></span>
               <EvidenceBadge enough={answer.enough_evidence} status={answer.evidence_status} />
               {preview ? <span className="excerpt">{preview}</span> : null}
             </div> : <button type="button" className="cite-select" aria-pressed={active} onClick={() => onSelect(citation)}>
-              <span className="cite-heading"><strong>{filename} · p. {citation.pdf_page}</strong><span>{index + 1}/{answer.citations.length}</span></span>
+              <span className="cite-heading"><strong>{(citation.document_id && filenames?.[citation.document_id]) || filename} · p. {citation.pdf_page}</strong><span>{index + 1}/{answer.citations.length}</span></span>
               <EvidenceBadge enough={answer.enough_evidence} status={answer.evidence_status} />
               {preview ? <span className="excerpt">{preview}</span> : <span className="excerpt-note">No reliable short excerpt found. Open the full passage to check this citation.</span>}
             </button>}

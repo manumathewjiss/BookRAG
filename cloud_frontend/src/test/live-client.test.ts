@@ -28,6 +28,15 @@ describe("live API client", () => {
             usage: { input_tokens: 1, output_tokens: 1, estimated_usd: 0.001 },
           });
         }
+        if (url.endsWith("/api/v1/chat-multiple") && init?.method === "POST") {
+          return Response.json({
+            answer: "Both PDFs support this answer.", enough_evidence: true,
+            evidence_status: "direct_answer", answer_language: "en",
+            citations: [{ passage_id: "passage-2", document_id: "doc-2", pdf_page: 7, excerpt: "Evidence" }],
+            timings_ms: { search: 1, rerank: 1, answer: 1 },
+            usage: { input_tokens: 1, output_tokens: 1, estimated_usd: 0.001 },
+          });
+        }
         if (url.endsWith("/api/v1/documents/doc-1/question-preview") && init?.method === "POST") {
           return Response.json({ original_question: "njan poyittu varam", question_language: "ml",
             native_script: "ഞാൻ പോയിട്ട് വരാം", english_meaning: "I will go and come back",
@@ -84,6 +93,17 @@ describe("live API client", () => {
     const call = vi.mocked(fetch).mock.calls[0];
     expect(JSON.parse(String(call[1]?.body))).toEqual({
       question: "What happened in this PDF?", answer_language: "es",
+    });
+  });
+
+  it("sends selected PDFs and preserves the PDF for each citation", async () => {
+    const client = createLiveClient(async () => "test-token");
+    const answer = await client.chatMultiple(["doc-1", "doc-2"], "What do both PDFs say?");
+    expect(answer.citations[0].document_id).toBe("doc-2");
+    const call = vi.mocked(fetch).mock.calls[0];
+    expect(String(call[0])).toContain("/api/v1/chat-multiple");
+    expect(JSON.parse(String(call[1]?.body))).toEqual({
+      document_ids: ["doc-1", "doc-2"], question: "What do both PDFs say?", answer_language: "en",
     });
   });
 

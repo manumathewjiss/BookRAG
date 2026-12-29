@@ -26,6 +26,11 @@ class ChatRequest(BaseModel):
     preview_token: str | None = Field(default=None, max_length=16000)
 
 
+class MultiChatRequest(ChatRequest):
+    # Document access is checked separately for every ID before searching.
+    document_ids: list[UUID] = Field(min_length=2, max_length=5)
+
+
 class QuestionPreviewRequest(BaseModel):
     question: str = Field(min_length=8, max_length=1200)
     question_language: AnswerLanguage
@@ -46,6 +51,8 @@ class Citation(BaseModel):
     passage_id: UUID
     pdf_page: int
     excerpt: str
+    # Older single-PDF answers have no document_id; their route supplies it.
+    document_id: UUID | None = None
 
 
 class Timings(BaseModel):

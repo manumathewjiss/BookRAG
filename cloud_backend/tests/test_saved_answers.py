@@ -21,6 +21,7 @@ OTHER = uuid4()
 DOC = uuid4()
 OTHER_DOC = uuid4()
 PASSAGE = uuid4()
+OTHER_PASSAGE = uuid4()
 DIGEST = "abc123digest"
 
 
@@ -117,6 +118,18 @@ class MemorySavedRepo:
     def dense_top(self, owner, doc, vector, limit):
         return self.passages(owner, doc)
 
+    def passages_many(self, sources):
+        rows = []
+        for index, (owner, doc) in enumerate(sources):
+            if self.document(owner, doc):
+                rows.append({"id": PASSAGE if index == 0 else OTHER_PASSAGE,
+                             "document_id": doc, "chunk_index": 0, "pdf_page": index + 3,
+                             "text": "Neil Armstrong was the first person to walk on the Moon."})
+        return rows
+
+    def dense_top_many(self, sources, vector, limit):
+        return self.passages_many(sources)
+
     def list_saved_answers(self, owner, document_id, document_sha256, pipeline_version):
         return [
             row for row in self.saved
@@ -175,6 +188,32 @@ def _client(owner, repo, models):
 
 def teardown_function():
     app.dependency_overrides.clear()
+
+
+def test_multi_pdf_answer_preserves_source_and_reuses_exact_set():
+    repo = MemorySavedRepo()
+    models = TrackingModels()
+    client = _client(OWNER, repo, models)
+    payload = {"document_ids": [str(DOC), str(OTHER_DOC)], "question": "Who walked on the Moon?"}
+    first = client.post("/api/v1/chat-multiple", json=payload)
+    assert first.status_code == 200, first.text
+    assert first.json()["citations"][0]["document_id"] in (str(DOC), str(OTHER_DOC))
+    assert models.answer_calls == 1
+    again = client.post("/api/v1/chat-multiple", json=payload)
+    assert again.status_code == 200, again.text
+    assert again.json()["reused_answer"] is True
+    assert models.answer_calls == 1
+
+
+def test_multi_pdf_rejects_inaccessible_source_before_model_call():
+    repo = MemorySavedRepo()
+    models = TrackingModels()
+    client = _client(OTHER, repo, models)
+    result = client.post("/api/v1/chat-multiple", json={
+        "document_ids": [str(DOC), str(OTHER_DOC)], "question": "Who walked on the Moon?",
+    })
+    assert result.status_code == 404
+    assert models.embed_calls == 0
 
 
 def test_exact_repeat_returns_stored_answer_without_provider_calls():

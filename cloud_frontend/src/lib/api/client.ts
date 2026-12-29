@@ -68,6 +68,7 @@ function assertAnswer(value: unknown): Answer {
         passage_id: String(c.passage_id || ""),
         pdf_page: Number(c.pdf_page || 0),
         excerpt: String(c.excerpt || ""),
+        document_id: typeof c.document_id === "string" ? c.document_id : null,
       };
     }),
     timings_ms: {
@@ -229,6 +230,19 @@ export function createLiveClient(getToken: AccessTokenProvider): BookragClient {
         { method: "POST", body: JSON.stringify({ question: trimmed, answer_language: language,
           ...(questionLanguage === "en" ? {} : { question_language: questionLanguage, preview_token: previewToken }) }) },
       );
+      if (status !== 200) throw parseApiError(status, body);
+      return assertAnswer(body);
+    },
+    async chatMultiple(documentIds: string[], question: string, language: AnswerLanguage = "en",
+                       questionLanguage: AnswerLanguage = "en", previewToken: string | null = null) {
+      const trimmed = question.trim();
+      if (trimmed.length < MIN_QUESTION_CHARS || trimmed.length > MAX_QUESTION_CHARS || documentIds.length < 2 || documentIds.length > 5) {
+        throw new BookragApiError("Select 2–5 PDFs and enter a valid question.", "invalid_input", 400);
+      }
+      const { status, body } = await request("/api/v1/chat-multiple", {
+        method: "POST", body: JSON.stringify({ document_ids: documentIds, question: trimmed, answer_language: language,
+          ...(questionLanguage === "en" ? {} : { question_language: questionLanguage, preview_token: previewToken }) }),
+      });
       if (status !== 200) throw parseApiError(status, body);
       return assertAnswer(body);
     },
