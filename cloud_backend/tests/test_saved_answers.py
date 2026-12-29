@@ -216,6 +216,24 @@ def test_multi_pdf_rejects_inaccessible_source_before_model_call():
     assert models.embed_calls == 0
 
 
+def test_multi_pdf_citations_can_identify_both_sources():
+    class BothModels(TrackingModels):
+        def answer(self, question, passages, language="en"):
+            self.answer_calls += 1
+            assert {p["document_id"] for p in passages} == {DOC, OTHER_DOC}
+            return ({"answer": "Both sources discuss the Moon.", "enough_evidence": True,
+                     "event_match": "direct_answer",
+                     "supporting_passage_ids": [str(p["id"]) for p in passages]},
+                    {"input_tokens": 20, "output_tokens": 5})
+
+    client = _client(OWNER, MemorySavedRepo(), BothModels())
+    result = client.post("/api/v1/chat-multiple", json={
+        "document_ids": [str(DOC), str(OTHER_DOC)], "question": "What do both sources say about the Moon?",
+    })
+    assert result.status_code == 200, result.text
+    assert {c["document_id"] for c in result.json()["citations"]} == {str(DOC), str(OTHER_DOC)}
+
+
 def test_exact_repeat_returns_stored_answer_without_provider_calls():
     repo, models = MemorySavedRepo(), TrackingModels()
     client = _client(OWNER, repo, models)
