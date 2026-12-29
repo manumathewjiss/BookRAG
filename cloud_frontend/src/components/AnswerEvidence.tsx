@@ -108,7 +108,7 @@ export function AnswerEvidence({ documentId, turnId }: { documentId: string; tur
           <CitationPanel answer={turn.answer} question={turn.question} filename={doc?.filename || "document.pdf"} filenames={Object.fromEntries(Object.entries(sourceDocs).map(([id, source]) => [id, source.filename]))} sampleMode={restrictedSample} selected={selected} onSelect={showCitation} onExpand={restrictedSample ? undefined : expandCitation} />
         </section>
         {!restrictedSample ? <div className="evidence-pdf-column" ref={pdfColumnRef}>
-          {selected ? <div className="pdf-panel"><PdfViewer key={selected.document_id || documentId} documentId={selected.document_id || documentId} filename={sourceDocs[selected.document_id || documentId]?.filename || doc?.filename || "document.pdf"} page={selected.pdf_page} client={client} large /></div> : <p className="empty">This answer has no cited PDF page to display.</p>}
+          {selected ? <div className="pdf-panel"><PdfViewer key={selected.document_id || documentId} documentId={selected.document_id || documentId} filename={selected.document_id ? (sourceDocs[selected.document_id]?.filename || "Loading source PDF…") : (doc?.filename || "document.pdf")} page={selected.pdf_page} client={client} large /></div> : <p className="empty">This answer has no cited PDF page to display.</p>}
         </div> : null}
       </div>
     </>}
