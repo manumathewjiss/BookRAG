@@ -138,11 +138,11 @@ export function DocumentLibrary() {
 
       {uploadNotice ? <p className="library-upload-notice" role="status">{uploadNotice}</p> : null}
 
-      {readyDocs.length > 1 ? <section className="library-multi-select" aria-label="Choose PDFs for a question">
+      {readyDocs.length > 0 ? <section className="library-multi-select" aria-label="Choose PDFs for a question">
         <div className="library-multi-heading">
           <div><p className="eyebrow">ASK ACROSS YOUR LIBRARY</p><h2>Choose PDFs for a question</h2>
             <p>Select up to five ready PDFs. PagesQ will answer from the ones you choose.</p></div>
-          {askSelectedHref ? <Link className="primary" href={askSelectedHref}>Ask {chosenIds.length === 1 ? "this PDF" : `${chosenIds.length} PDFs`} <span aria-hidden="true">→</span></Link> : null}
+          {askSelectedHref ? <Link className="primary" href={askSelectedHref}>Ask {chosenIds.length} {chosenIds.length === 1 ? "PDF" : "PDFs"} <span aria-hidden="true">→</span></Link> : null}
         </div>
         <div className="library-multi-list">{readyDocs.map((item) => (
           <label key={item.id}><input type="checkbox" checked={chosenIds.includes(item.id)}
@@ -169,13 +169,13 @@ export function DocumentLibrary() {
       {selectedDoc ? (
         <section className="document-detail" aria-label="Selected PDF details" id="books" key={selectedDoc.id}>
           <div>
-            <p className="eyebrow">SELECTED PDF</p>
+            <p className="eyebrow">BOOK DETAILS FROM THE DROPDOWN</p>
             <h2>{selectedDoc.title}{selectedDoc.is_sample ? " · Demo PDF" : ""}</h2>
             <p className="document-detail-meta">{selectedDoc.filename}{selectedDoc.page_count > 0 ? ` · ${selectedDoc.page_count} PDF pages` : ""}{selectedDoc.passage_count > 0 ? ` · ${selectedDoc.passage_count} passages` : ""}</p>
             {selectedDoc.error ? <p className="error-card">{selectedDoc.error}</p> : null}
             {selectedDoc.status === "ready" ? <p className="document-detail-description">{selectedDoc.is_sample
-              ? "This demo PDF is ready to try. You can open cited pages and add or remove your own PDFs. The shared demo book cannot be removed."
-              : "Your PDF is ready. Open it to ask a question and check the cited page."}</p> : null}
+              ? "This shared demo PDF cannot be removed."
+              : "This PDF is ready for questions."}</p> : null}
             {selectedDoc.status === "queued" || selectedDoc.status === "processing" ? (
               <div className="processing-summary" aria-label="PDF processing progress" role="status">
                 <p>We are preparing this PDF. You can leave this page and return later; the status updates automatically.</p>
@@ -191,7 +191,6 @@ export function DocumentLibrary() {
           </div>
           <div className="document-detail-action">
             <StatusBadge status={selectedDoc.status} />
-            {selectedDoc.status === "ready" ? <Link className="primary" href={`/chat/${selectedDoc.id}`}>Ask this PDF <span aria-hidden="true">→</span></Link> : null}
             {!selectedDoc.is_sample ? <button type="button" className="book-delete" aria-label={`Remove ${selectedDoc.title}`} onClick={() => setPendingDelete(selectedDoc)}>Remove PDF</button> : null}
           </div>
         </section>
