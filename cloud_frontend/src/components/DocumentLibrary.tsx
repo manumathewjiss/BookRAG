@@ -1,9 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
-import { MotionSelect } from "@/components/MotionSelect";
 import { StatusBadge } from "@/components/StatusBadge";
 import { UploadDropzone } from "@/components/UploadDropzone";
 import { getClient } from "@/lib/api";
@@ -18,8 +17,8 @@ export function DocumentLibrary() {
   const guard = useApiGuard();
   const [docs, setDocs] = useState<Document[]>([]);
   const [me, setMe] = useState<MeResponse | null>(null);
-  const [selected, setSelected] = useState<string | null>(null);
   const [chosenIds, setChosenIds] = useState<string[]>([]);
+  const selectionTouched = useRef(false);
   const [error, setError] = useState("");
   const [uploadNotice, setUploadNotice] = useState("");
   const [pendingDelete, setPendingDelete] = useState<Document | null>(null);
@@ -30,7 +29,11 @@ export function DocumentLibrary() {
     const [nextDocs, nextMe] = await Promise.all([client.listDocuments(), client.me()]);
     setDocs(nextDocs);
     setMe(nextMe);
-    setSelected((current) => nextDocs.some((doc) => doc.id === current) ? current : nextDocs[0]?.id || null);
+    setChosenIds((current) => {
+      const ready = nextDocs.filter((doc) => doc.status === "ready");
+      const valid = current.filter((id) => ready.some((doc) => doc.id === id));
+      return valid.length || selectionTouched.current ? valid : ready[0] ? [ready[0].id] : [];
+    });
     window.dispatchEvent(new CustomEvent("bookrag-documents-loaded", {
       detail: { userId: session?.user.id, documentIds: nextDocs.map((doc) => doc.id) },
     }));
@@ -59,27 +62,16 @@ export function DocumentLibrary() {
     return () => window.clearInterval(timer);
   }, [docs, refresh]);
 
-  const selectedDoc = docs.find((doc) => doc.id === selected) || null;
-  const selectedDocumentId = selectedDoc?.id;
-  const readyDocs = docs.filter((doc) => doc.status === "ready");
   const askSelectedHref = chosenIds.length
     ? `/chat/${chosenIds[0]}?pdfs=${encodeURIComponent(chosenIds.join(","))}`
     : null;
 
   useEffect(() => {
-    setChosenIds(selectedDoc?.status === "ready" ? [selectedDoc.id] : []);
-  }, [selectedDocumentId, selectedDoc?.status]);
-
-  useEffect(() => {
-    setChosenIds((current) => current.filter((id) => readyDocs.some((doc) => doc.id === id)));
-  }, [docs]);
-
-  useEffect(() => {
-    if (!selectedDocumentId || !session?.user.id) return;
+    if (!chosenIds[0] || !session?.user.id) return;
     window.dispatchEvent(new CustomEvent("bookrag-selected-document", {
-      detail: { userId: session.user.id, documentId: selectedDocumentId },
+      detail: { userId: session.user.id, documentId: chosenIds[0] },
     }));
-  }, [selectedDocumentId, session?.user.id]);
+  }, [chosenIds, session?.user.id]);
 
   async function onUpload(file: File) {
     setError("");
@@ -87,9 +79,12 @@ export function DocumentLibrary() {
     try {
       const created = await client.uploadDocument(file);
       await refresh();
-      setSelected(created.id);
+      if (created.status === "ready") {
+        selectionTouched.current = true;
+        setChosenIds([created.id]);
+      }
       setUploadNotice(created.already_exists
-        ? "This PDF is already in your library. We opened the existing book; no upload slot was used."
+        ? "This PDF is already in your library. It is selected for questions; no upload slot was used."
         : `Added ${created.filename}. PagesQ is preparing it for questions.`);
     } catch (err) {
       throw new Error(await guard(err));
@@ -127,29 +122,40 @@ export function DocumentLibrary() {
 
       {error ? <p className="error-card" role="alert">{error}</p> : null}
 
-      {docs.length > 0 ? <div className="library-book-toolbar">
-        <div className="library-book-picker">
-          <label htmlFor="library-book-select">Select a book <span>({docs.length})</span></label>
-          <MotionSelect id="library-book-select" label="Select a book" value={selectedDoc?.id || ""} onChange={(id) => { setSelected(id); setUploadNotice(""); }}
-            options={docs.map((doc) => ({ value: doc.id, label: `${doc.title}${doc.is_sample ? " · Demo PDF" : ""} — ${doc.status}` }))} />
-        </div>
-        <UploadDropzone onFile={onUpload} compact />
-      </div> : null}
-
       {uploadNotice ? <p className="library-upload-notice" role="status">{uploadNotice}</p> : null}
 
-      {readyDocs.length > 0 ? <section className="library-multi-select" aria-label="Choose PDFs for a question">
+      {docs.length > 0 ? <section className="library-multi-select" aria-label="Choose PDFs for a question" id="books">
         <div className="library-multi-heading">
           <div><p className="eyebrow">ASK ACROSS YOUR LIBRARY</p><h2>Choose PDFs for a question</h2>
             <p>Select up to five ready PDFs. PagesQ will answer from the ones you choose.</p></div>
-          {askSelectedHref ? <Link className="primary" href={askSelectedHref}>Ask {chosenIds.length} {chosenIds.length === 1 ? "PDF" : "PDFs"} <span aria-hidden="true">→</span></Link> : null}
+          <div className="library-multi-actions">
+            <UploadDropzone onFile={onUpload} compact />
+            {askSelectedHref ? <Link className="primary" href={askSelectedHref}>Ask {chosenIds.length} {chosenIds.length === 1 ? "PDF" : "PDFs"} <span aria-hidden="true">→</span></Link> : null}
+          </div>
         </div>
-        <div className="library-multi-list">{readyDocs.map((item) => (
-          <label key={item.id}><input type="checkbox" checked={chosenIds.includes(item.id)}
-            disabled={!chosenIds.includes(item.id) && chosenIds.length >= 5}
-            onChange={(event) => setChosenIds((ids) => event.target.checked
-              ? [...ids, item.id] : ids.filter((id) => id !== item.id))} />
-            <span>{item.title}{item.is_sample ? " · Demo PDF" : ""}</span></label>
+        <div className="library-document-list">{docs.map((item) => (
+          <div className="library-document-row" key={item.id}>
+            <div className="library-document-main">
+              <label><input type="checkbox" checked={chosenIds.includes(item.id)}
+                disabled={item.status !== "ready" || (!chosenIds.includes(item.id) && chosenIds.length >= 5)}
+                onChange={(event) => {
+                  selectionTouched.current = true;
+                  setChosenIds((ids) => event.target.checked
+                    ? [...ids, item.id] : ids.filter((id) => id !== item.id));
+                }} />
+                <span>{item.title}{item.is_sample ? " · Demo PDF" : ""}</span></label>
+              <p>{item.filename}{item.page_count > 0 ? ` · ${item.page_count} PDF pages` : ""}{item.passage_count > 0 ? ` · ${item.passage_count} passages` : ""}</p>
+              {item.error ? <p className="error-card">{item.error}</p> : null}
+              {item.status === "queued" || item.status === "processing" ? <div className="processing-summary" role="status">
+                <p>Preparing this PDF. It will become selectable when ready.</p>
+                <div className="processing-progress" aria-hidden="true"><span /></div>
+              </div> : null}
+            </div>
+            <div className="library-document-actions">
+              <StatusBadge status={item.status} />
+              {!item.is_sample ? <button type="button" className="book-delete" aria-label={`Remove ${item.title}`} onClick={() => setPendingDelete(item)}>Remove PDF</button> : null}
+            </div>
+          </div>
         ))}</div>
         {!chosenIds.length ? <p className="library-multi-hint">Select at least one PDF to ask a question.</p> : null}
       </section> : null}
@@ -164,36 +170,6 @@ export function DocumentLibrary() {
           </div>
           <div className="welcome-upload"><UploadDropzone onFile={onUpload} /></div>
         </div>
-      ) : null}
-
-      {selectedDoc ? (
-        <section className="document-detail" aria-label="Selected PDF details" id="books" key={selectedDoc.id}>
-          <div>
-            <p className="eyebrow">BOOK DETAILS FROM THE DROPDOWN</p>
-            <h2>{selectedDoc.title}{selectedDoc.is_sample ? " · Demo PDF" : ""}</h2>
-            <p className="document-detail-meta">{selectedDoc.filename}{selectedDoc.page_count > 0 ? ` · ${selectedDoc.page_count} PDF pages` : ""}{selectedDoc.passage_count > 0 ? ` · ${selectedDoc.passage_count} passages` : ""}</p>
-            {selectedDoc.error ? <p className="error-card">{selectedDoc.error}</p> : null}
-            {selectedDoc.status === "ready" ? <p className="document-detail-description">{selectedDoc.is_sample
-              ? "This shared demo PDF cannot be removed."
-              : "This PDF is ready for questions."}</p> : null}
-            {selectedDoc.status === "queued" || selectedDoc.status === "processing" ? (
-              <div className="processing-summary" aria-label="PDF processing progress" role="status">
-                <p>We are preparing this PDF. You can leave this page and return later; the status updates automatically.</p>
-                <ol>
-                  <li className={selectedDoc.status === "queued" ? "current" : "done"}><span aria-hidden="true" /> PDF received</li>
-                  <li className={selectedDoc.status === "processing" ? "current" : "upcoming"}><span aria-hidden="true" /> Preparing the book for questions</li>
-                  <li className="upcoming"><span aria-hidden="true" /> Ready to ask</li>
-                </ol>
-                <div className="processing-progress" aria-hidden="true"><span /></div>
-              </div>
-            ) : null}
-            {selectedDoc.status === "failed" ? <p>We could not prepare this PDF. Remove it and try a digital-text PDF.</p> : null}
-          </div>
-          <div className="document-detail-action">
-            <StatusBadge status={selectedDoc.status} />
-            {!selectedDoc.is_sample ? <button type="button" className="book-delete" aria-label={`Remove ${selectedDoc.title}`} onClick={() => setPendingDelete(selectedDoc)}>Remove PDF</button> : null}
-          </div>
-        </section>
       ) : null}
 
       {pendingDelete ? (
