@@ -112,7 +112,7 @@ class MemorySavedRepo:
     def passages(self, owner, doc):
         if not self.document(owner, doc):
             return []
-        return [{"id": PASSAGE, "chunk_index": 0, "pdf_page": 3,
+        return [{"id": PASSAGE if doc == DOC else OTHER_PASSAGE, "chunk_index": 0, "pdf_page": 3,
                  "text": "Neil Armstrong was the first person to walk on the Moon."}]
 
     def dense_top(self, owner, doc, vector, limit):
@@ -232,6 +232,37 @@ def test_multi_pdf_citations_can_identify_both_sources():
     })
     assert result.status_code == 200, result.text
     assert {c["document_id"] for c in result.json()["citations"]} == {str(DOC), str(OTHER_DOC)}
+
+
+def test_multi_pdf_keeps_resume_passage_when_large_document_dominates_results():
+    class CrowdedRepo(MemorySavedRepo):
+        def passages(self, owner, doc):
+            if doc == OTHER_DOC:
+                return [{"id": OTHER_PASSAGE, "chunk_index": 0, "pdf_page": 1,
+                         "text": "Manu Mathew Jiss is named in this resume."}]
+            return [{"id": uuid4(), "chunk_index": index, "pdf_page": index + 1,
+                     "text": f"Project documentation section {index} discusses the person and Sanskrity."}
+                    for index in range(12)]
+
+        def dense_top(self, owner, doc, vector, limit):
+            return self.passages(owner, doc)
+
+    class CheckingModels(TrackingModels):
+        def answer(self, question, passages, language="en"):
+            assert any(p["document_id"] == OTHER_DOC and "Manu Mathew Jiss" in p["text"]
+                       for p in passages)
+            source = next(p for p in passages if p["document_id"] == OTHER_DOC)
+            return ({"answer": "The resume names Manu Mathew Jiss.", "enough_evidence": True,
+                     "event_match": "direct_answer", "supporting_passage_ids": [str(source["id"])]},
+                    {"input_tokens": 20, "output_tokens": 5})
+
+    client = _client(OWNER, CrowdedRepo(), CheckingModels())
+    result = client.post("/api/v1/chat-multiple", json={
+        "document_ids": [str(DOC), str(OTHER_DOC)],
+        "question": "Who is named in the resume and what is Sanskrity?",
+    })
+    assert result.status_code == 200, result.text
+    assert result.json()["citations"][0]["document_id"] == str(OTHER_DOC)
 
 
 def test_exact_repeat_returns_stored_answer_without_provider_calls():

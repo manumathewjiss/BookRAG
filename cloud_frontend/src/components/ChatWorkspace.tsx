@@ -47,6 +47,8 @@ export function ChatWorkspace({ documentId }: { documentId: string }) {
   const newestFirstTurns = [...visibleTurns].reverse();
   const completedTurns = visibleTurns.filter((turn) => turn.answer);
   const restrictedSample = false;
+  const selectedDocs = selectedIds.map((id) => availableDocs.find((item) => item.id === id) || (doc?.id === id ? doc : null)).filter((item): item is Document => item !== null);
+  const activeDoc = selectedDocs[0] || doc;
 
   function downloadSelectedAnswers() {
     const chosen = completedTurns.filter((turn) => selectedAnswers.includes(turn.id));
@@ -65,7 +67,7 @@ export function ChatWorkspace({ documentId }: { documentId: string }) {
   }
   const waitingNotes = [
     "PagesQ first checks whether this question was answered before.",
-    "For new questions, PagesQ searches passages in this PDF.",
+    "For new questions, PagesQ searches passages in the selected PDFs.",
     restrictedSample ? "If support is found, you can check short cited excerpts and page numbers." : "If support is found, you can open the cited PDF pages.",
   ];
 
@@ -111,7 +113,7 @@ export function ChatWorkspace({ documentId }: { documentId: string }) {
         if (blob.size > 1_000_000) { setError("Recording is too large. Try a shorter question."); return; }
         setTranscribing(true);
         const extension = mimeType.split("/")[1];
-        void client.transcribeQuestion(documentId, new File([blob], `question.${extension}`, { type: mimeType }), questionLanguage)
+        void client.transcribeQuestion(selectedIds[0] || documentId, new File([blob], `question.${extension}`, { type: mimeType }), questionLanguage)
           .then((result) => { setQuestion(result.text); setPreview(null); setVoiceDetectedLanguage(result.detected_language); setVoiceReviewPending(true); setError(""); })
           .catch(async (err) => setError(await guard(err)))
           .finally(() => setTranscribing(false));
@@ -185,8 +187,8 @@ export function ChatWorkspace({ documentId }: { documentId: string }) {
       setError(check.message);
       return;
     }
-    if (!doc || doc.status !== "ready") {
-      setError("Wait until this PDF is ready before asking.");
+    if (!selectedIds.length || selectedDocs.length !== selectedIds.length || selectedDocs.some((item) => item.status !== "ready")) {
+      setError("Select at least one ready PDF before asking.");
       return;
     }
     if (questionLanguage !== "en" && (!preview || preview.original_question !== question.trim()
@@ -195,7 +197,7 @@ export function ChatWorkspace({ documentId }: { documentId: string }) {
       setPreparing(true);
       setError("");
       try {
-        const prepared = await client.prepareQuestion(documentId, question.trim(), questionLanguage);
+        const prepared = await client.prepareQuestion(selectedIds[0], question.trim(), questionLanguage);
         setPreview(prepared);
         if (prepared.needs_clarification && !prepared.language_warning) setError("Please clarify or reword your question, then review it again.");
       } catch (err) {
@@ -220,9 +222,12 @@ export function ChatWorkspace({ documentId }: { documentId: string }) {
     setError("");
     const answerStartedAt = performance.now();
     try {
-      const answer = selectedIds.length > 1
+      const result = selectedIds.length > 1
         ? await client.chatMultiple(selectedIds, question.trim(), answerLanguage, questionLanguage, preview?.preview_token ?? null)
-        : await client.chat(documentId, question.trim(), answerLanguage, questionLanguage, preview?.preview_token ?? null);
+        : await client.chat(selectedIds[0], question.trim(), answerLanguage, questionLanguage, preview?.preview_token ?? null);
+      const answer = selectedIds.length === 1 && selectedIds[0] !== documentId
+        ? { ...result, citations: result.citations.map((citation) => ({ ...citation, document_id: selectedIds[0] })) }
+        : result;
       setTurns((prev) =>
         (prev ?? []).map((item) => (item.id === turn.id ? { ...item, status: "ok" as const, answer, answeredAt: new Date().toISOString(), durationMs: Math.round(performance.now() - answerStartedAt) } : item)),
       );
@@ -252,10 +257,10 @@ export function ChatWorkspace({ documentId }: { documentId: string }) {
         </div>
         <Link className="ghost" href="/library">View library</Link>
       </div>
-      <div className="chat-document-label" aria-label="Book selected for this question">
+      <div className="chat-document-label" aria-label="PDFs selected for this question">
         <span className="chat-document-icon" aria-hidden="true">▤</span>
-        <span className="chat-document-copy"><small className="eyebrow">YOU ARE ASKING ABOUT</small><strong>{doc?.title || "Loading PDF…"}</strong><small>{doc?.filename || ""}</small></span>
-        {doc ? <StatusBadge status={doc.status} /> : null}
+        <span className="chat-document-copy"><small className="eyebrow">YOU ARE ASKING ABOUT</small><strong>{selectedDocs.map((item) => item.title).join(" + ") || "Loading PDF…"}</strong><small>{selectedDocs.map((item) => item.filename).join(" · ")}</small></span>
+        {activeDoc ? <StatusBadge status={activeDoc.status} /> : null}
         <Link className="chat-change-book" href="/library">Change book</Link>
       </div>
 
@@ -264,11 +269,10 @@ export function ChatWorkspace({ documentId }: { documentId: string }) {
           <div className="section-heading"><h2>Ask a question</h2><span>{selectedIds.length} {selectedIds.length === 1 ? "PDF" : "PDFs"} selected</span></div>
           {availableDocs.some((item) => item.id !== documentId && item.status === "ready") ? <fieldset className="multi-pdf-picker" disabled={busy || recording || transcribing}>
             <legend>Answer from selected PDFs</legend>
-            <p>Choose up to five PDFs. This book stays selected.</p>
-            <label><input type="checkbox" checked readOnly /> {doc?.title || "This PDF"}</label>
-            {availableDocs.filter((item) => item.id !== documentId && item.status === "ready").map((item) => (
+            <p>Choose one to five PDFs. Answers use only the PDFs checked here.</p>
+            {availableDocs.filter((item) => item.status === "ready").map((item) => (
               <label key={item.id}><input type="checkbox" checked={selectedIds.includes(item.id)}
-                disabled={!selectedIds.includes(item.id) && selectedIds.length >= 5}
+                disabled={selectedIds.includes(item.id) ? selectedIds.length === 1 : selectedIds.length >= 5}
                 onChange={(event) => { setSelectedIds((ids) => event.target.checked ? [...ids, item.id] : ids.filter((id) => id !== item.id)); setPreview(null); }} /> {item.title}</label>
             ))}
           </fieldset> : null}
@@ -296,26 +300,26 @@ export function ChatWorkspace({ documentId }: { documentId: string }) {
           </div>
           </div>
           <p className="answer-language-note">For another question language, type its words using English letters or its own script. Review the script and English meaning before asking.</p>
-          {doc?.status === "ready" ? <section className="sample-questions" aria-label="Questions to try">
+          {activeDoc?.status === "ready" ? <section className="sample-questions" aria-label="Questions to try">
             <h3>Questions to try</h3>
-            <p>Try one of these questions about this PDF, or write your own below.</p>
-            <ul>{sampleQuestionsFor(doc).map((example) => <li key={example}><button type="button" disabled={busy || recording || transcribing} onClick={() => { setQuestion(example); setPreview(null); setError(""); }}>{example}</button></li>)}</ul>
+            <p>Try one of these questions about {activeDoc.title}, or write your own below.</p>
+            <ul>{sampleQuestionsFor(activeDoc).map((example) => <li key={example}><button type="button" disabled={busy || recording || transcribing} onClick={() => { setQuestion(example); setPreview(null); setError(""); }}>{example}</button></li>)}</ul>
           </section> : null}
           <div className="ask-row">
             <textarea
               value={question}
               maxLength={MAX_QUESTION_CHARS}
-              disabled={busy || recording || transcribing || doc?.status !== "ready"}
-              placeholder={doc?.status === "ready" ? "What does this PDF say about…?" : "The PDF must finish processing before you can ask"}
+              disabled={busy || recording || transcribing || activeDoc?.status !== "ready"}
+              placeholder={activeDoc?.status === "ready" ? "What do the selected PDFs say about…?" : "The PDF must finish processing before you can ask"}
               onChange={(e) => { setQuestion(e.target.value); setPreview(null); setVoiceDetectedLanguage(null); setError(""); }}
               onKeyDown={(e) => { if ((e.metaKey || e.ctrlKey) && e.key === "Enter") void ask(); }}
               aria-label="Question"
             />
-            <button type="button" onClick={() => void ask()} disabled={busy || recording || transcribing || doc?.status !== "ready" || Boolean(preview?.needs_clarification && preview.original_question === question.trim() && preview.question_language === questionLanguage)} aria-label={voiceReviewPending ? "Confirm transcript" : questionLanguage !== "en" && !preview?.preview_token ? "Review question" : "Ask"}>{voiceReviewPending ? "Confirm text" : questionLanguage !== "en" && !preview?.preview_token ? "Review" : "Ask"} <span aria-hidden="true">→</span></button>
+            <button type="button" onClick={() => void ask()} disabled={busy || recording || transcribing || activeDoc?.status !== "ready" || Boolean(preview?.needs_clarification && preview.original_question === question.trim() && preview.question_language === questionLanguage)} aria-label={voiceReviewPending ? "Confirm transcript" : questionLanguage !== "en" && !preview?.preview_token ? "Review question" : "Ask"}>{voiceReviewPending ? "Confirm text" : questionLanguage !== "en" && !preview?.preview_token ? "Review" : "Ask"} <span aria-hidden="true">→</span></button>
           </div>
           <div className="voice-question-row">
             <button type="button" className={`ghost voice-record-button${recording ? " is-recording" : ""}${transcribing ? " is-transcribing" : ""}`} onClick={recording ? stopRecording : () => void startRecording()}
-              disabled={busy || transcribing || doc?.status !== "ready"} aria-label={recording ? "Stop recording" : "Record question"}>
+              disabled={busy || transcribing || activeDoc?.status !== "ready"} aria-label={recording ? "Stop recording" : "Record question"}>
               <span className="voice-record-icon" aria-hidden="true">{recording ? <span className="voice-stop-icon" /> : transcribing ? <span className="voice-spinner" /> : <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M3 10v4M7 7v10M11 4v16M15 8v8M19 5v14M23 10v4" /></svg>}</span>
               {recording ? "Stop recording" : transcribing ? "Transcribing" : "Record question"}
             </button>

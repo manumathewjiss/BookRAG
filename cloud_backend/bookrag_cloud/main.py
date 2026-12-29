@@ -17,7 +17,7 @@ from .answer_language import AnswerLanguage, LANGUAGE_NAMES, REFUSALS, answer_pi
 from .providers import HostedModels, ProviderError, ProviderUncertainCharge
 from .question_match import canonicalize_question, question_signature
 from .repository import AnswerBusy, DuplicateDocument, Repository, UsageLimitReached
-from .retrieval import bm25_top, fuse
+from .retrieval import bm25_top, cover_selected_sources, fuse
 from .schemas import Answer, ChatRequest, MultiChatRequest, Citation, Document, Timings, Usage, QuestionPreviewRequest, QuestionPreview
 from .question_preview import sign_preview, verify_preview
 from .security import verify_access_token
@@ -551,7 +551,7 @@ def _chat_locked(document_id: UUID, question: str, owner: UUID,
                        if selected_rows else str(row.get("sha256") or ""))
     search_question = search_question or question
     cache_question = question if question_language == "en" else f"{question}\n{search_question}"
-    pipeline_version = answer_pipeline_version(language) + ("" if question_language == "en" else f"+question-{question_language}-v2") + ("+multi-v1" if selected_rows else "")
+    pipeline_version = answer_pipeline_version(language) + ("" if question_language == "en" else f"+question-{question_language}-v2") + ("+multi-v2" if selected_rows else "")
     lookup_started = time.perf_counter()
     cache_owner = row["owner_id"] if row.get("is_sample") else owner
     saved = repo.find_exact_saved_answer(cache_owner, document_id, canonicalize_question(cache_question),
@@ -581,20 +581,25 @@ def _chat_locked(document_id: UUID, question: str, owner: UUID,
         query_vector = vectors[0]
         passage_owner = row["owner_id"] if row.get("is_sample") else owner
         if selected_rows:
-            sources = [(item["owner_id"] if item.get("is_sample") else owner, item["id"]) for item in selected_rows]
-            dense = repo.dense_top_many(sources, query_vector, 30)
-            lexical = bm25_top(repo.passages_many(sources), search_question, 30)
-            titles = {item["id"]: item["title"] for item in selected_rows}
-            dense = [dict(p, document_title=titles[p["document_id"]]) for p in dense]
-            lexical = [dict(p, document_title=titles[p["document_id"]]) for p in lexical]
+            # A large PDF must not crowd a smaller selected PDF out of the
+            # search pool before the reranker sees its passages.
+            per_source_limit = max(4, 20 // len(selected_rows))
+            pool = []
+            for item in selected_rows:
+                source_owner = item["owner_id"] if item.get("is_sample") else owner
+                source_dense = [dict(p, document_id=item["id"], document_title=item["title"])
+                                for p in repo.dense_top(source_owner, item["id"], query_vector, 30)]
+                source_lexical = [dict(p, document_id=item["id"], document_title=item["title"])
+                                  for p in bm25_top(repo.passages(source_owner, item["id"]), search_question, 30)]
+                pool.extend(fuse(source_dense, source_lexical, per_source_limit))
         else:
             dense = repo.dense_top(passage_owner, document_id, query_vector, 30)
             lexical = bm25_top(repo.passages(passage_owner, document_id), search_question, 30)
-        pool = fuse(dense, lexical, 20)
+            pool = fuse(dense, lexical, 20)
         search_ms = round((time.perf_counter() - start) * 1000)
         start = time.perf_counter()
         reranked, rerank_tokens = models.rerank(search_question, pool)
-        top_five = reranked[:5]
+        top_five = (cover_selected_sources(reranked, selected_ids) if selected_rows else reranked[:5])
         rerank_ms = round((time.perf_counter() - start) * 1000)
         start = time.perf_counter()
         # Preserve the established English provider call, including test and
