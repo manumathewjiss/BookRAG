@@ -24,6 +24,7 @@ import { DocumentLibrary } from "@/components/DocumentLibrary";
 it("passes the selected PDFs from Library to the Ask page", async () => {
   const user = userEvent.setup();
   render(<DocumentLibrary />);
+  expect(screen.queryByRole("button", { name: "Select a book" })).not.toBeInTheDocument();
   const resume = await screen.findByRole("checkbox", { name: "Resume" });
   await user.click(resume);
   const group = screen.getByRole("region", { name: "Choose PDFs for a question" });
@@ -32,4 +33,5 @@ it("passes the selected PDFs from Library to the Ask page", async () => {
   expect(screen.getAllByRole("link", { name: /Ask \d PDFs?/ })).toHaveLength(1);
   await user.click(screen.getByRole("checkbox", { name: "Project Documentations" }));
   expect(within(group).getByRole("link", { name: /Ask 1 PDF/ })).toHaveAttribute("href", "/chat/resume?pdfs=resume");
+  expect(within(group).getByRole("button", { name: "Remove Resume" })).toBeInTheDocument();
 });
