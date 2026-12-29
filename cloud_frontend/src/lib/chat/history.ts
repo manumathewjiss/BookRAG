@@ -5,6 +5,7 @@ export interface ChatTurn {
   id: string;
   question: string;
   answer_language?: AnswerLanguage;
+  documentIds?: string[];
   createdAt: string;
   answeredAt?: string;
   durationMs?: number;

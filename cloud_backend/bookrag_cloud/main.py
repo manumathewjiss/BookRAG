@@ -18,7 +18,7 @@ from .providers import HostedModels, ProviderError, ProviderUncertainCharge
 from .question_match import canonicalize_question, question_signature
 from .repository import AnswerBusy, DuplicateDocument, Repository, UsageLimitReached
 from .retrieval import bm25_top, fuse
-from .schemas import Answer, ChatRequest, Citation, Document, Timings, Usage, QuestionPreviewRequest, QuestionPreview
+from .schemas import Answer, ChatRequest, MultiChatRequest, Citation, Document, Timings, Usage, QuestionPreviewRequest, QuestionPreview
 from .question_preview import sign_preview, verify_preview
 from .security import verify_access_token
 from .storage import PrivateStorage, StorageError
@@ -492,19 +492,66 @@ def chat(document_id: UUID, payload: ChatRequest, owner: UUID = Depends(verify_a
         raise HTTPException(503, "An answer is still being prepared; please retry") from None
 
 
+@app.post("/api/v1/chat-multiple", response_model=Answer)
+def chat_multiple(payload: MultiChatRequest, owner: UUID = Depends(verify_access_token),
+                  repo: Repository = Depends(get_repo), models: HostedModels = Depends(get_models),
+                  request: Request = None):
+    document_ids = sorted(set(payload.document_ids))
+    if len(document_ids) != len(payload.document_ids):
+        raise HTTPException(400, "Select each PDF only once")
+    rows = [_readable_document(repo, owner, doc_id, is_guest=_is_guest(request)) for doc_id in document_ids]
+    if any(row is None for row in rows):
+        raise HTTPException(404, "One or more PDFs were not found")
+    if any(row["status"] != "ready" for row in rows):
+        raise HTTPException(409, "All selected PDFs must be ready")
+    # Keep answers involving private PDFs in that user's own saved-answer cache.
+    anchor = next((item for item in rows if not item.get("is_sample")), rows[0])
+    document_ids = [anchor["id"], *(doc_id for doc_id in document_ids if doc_id != anchor["id"])]
+    question = payload.question.strip()
+    search_question = question
+    if payload.question_language != "en":
+        cfg = settings()
+        if not cfg.supabase_service_role_key:
+            raise HTTPException(503, "Question preparation is unavailable")
+        preview_row = next(item for item in rows if item["id"] == payload.document_ids[0])
+        preview = verify_preview(cfg.supabase_service_role_key, payload.preview_token or "", owner,
+                                 payload.document_ids[0], str(preview_row.get("sha256") or ""),
+                                 question, payload.question_language)
+        if not preview:
+            raise HTTPException(400, "Review and confirm the question translation before asking")
+        search_question = preview["english"]
+    try:
+        lock_owner = anchor["owner_id"] if anchor.get("is_sample") else owner
+        with repo.answer_lock(lock_owner, document_ids[0]):
+            answer = _chat_locked(document_ids[0], question, owner, repo, models, payload.answer_language,
+                                  is_guest=_is_guest(request), search_question=search_question,
+                                  question_language=payload.question_language, selected_ids=document_ids)
+            return answer
+    except AnswerBusy:
+        raise HTTPException(503, "An answer is still being prepared; please retry") from None
+
+
 def _chat_locked(document_id: UUID, question: str, owner: UUID,
                  repo: Repository, models: HostedModels, language: AnswerLanguage = "en",
                  *, is_guest: bool = False, search_question: str | None = None,
-                 question_language: AnswerLanguage = "en") -> Answer:
+                 question_language: AnswerLanguage = "en", selected_ids: list[UUID] | None = None) -> Answer:
     row = _readable_document(repo, owner, document_id, is_guest=is_guest)
     if not row:
         raise HTTPException(404, "Document not found")
     if row["status"] != "ready":
         raise HTTPException(409, "Document is not ready to answer questions")
-    document_sha256 = str(row.get("sha256") or "")
+    selected_rows = None
+    if selected_ids is not None:
+        selected_rows = [_readable_document(repo, owner, doc_id, is_guest=is_guest) for doc_id in selected_ids]
+        if any(item is None for item in selected_rows):
+            raise HTTPException(404, "One or more PDFs were not found")
+        if any(item["status"] != "ready" for item in selected_rows):
+            raise HTTPException(409, "All selected PDFs must be ready")
+    document_sha256 = (hashlib.sha256("|".join(f"{item['id']}:{item['sha256']}" for item in selected_rows).encode()).hexdigest()
+                       if selected_rows else str(row.get("sha256") or ""))
     search_question = search_question or question
     cache_question = question if question_language == "en" else f"{question}\n{search_question}"
-    pipeline_version = answer_pipeline_version(language) + ("" if question_language == "en" else f"+question-{question_language}-v2")
+    pipeline_version = answer_pipeline_version(language) + ("" if question_language == "en" else f"+question-{question_language}-v2") + ("+multi-v1" if selected_rows else "")
     lookup_started = time.perf_counter()
     cache_owner = row["owner_id"] if row.get("is_sample") else owner
     saved = repo.find_exact_saved_answer(cache_owner, document_id, canonicalize_question(cache_question),
@@ -533,8 +580,16 @@ def _chat_locked(document_id: UUID, question: str, owner: UUID,
         vectors, embed_tokens = models.embed([search_question], "query")
         query_vector = vectors[0]
         passage_owner = row["owner_id"] if row.get("is_sample") else owner
-        dense = repo.dense_top(passage_owner, document_id, query_vector, 30)
-        lexical = bm25_top(repo.passages(passage_owner, document_id), search_question, 30)
+        if selected_rows:
+            sources = [(item["owner_id"] if item.get("is_sample") else owner, item["id"]) for item in selected_rows]
+            dense = repo.dense_top_many(sources, query_vector, 30)
+            lexical = bm25_top(repo.passages_many(sources), search_question, 30)
+            titles = {item["id"]: item["title"] for item in selected_rows}
+            dense = [dict(p, document_title=titles[p["document_id"]]) for p in dense]
+            lexical = [dict(p, document_title=titles[p["document_id"]]) for p in lexical]
+        else:
+            dense = repo.dense_top(passage_owner, document_id, query_vector, 30)
+            lexical = bm25_top(repo.passages(passage_owner, document_id), search_question, 30)
         pool = fuse(dense, lexical, 20)
         search_ms = round((time.perf_counter() - start) * 1000)
         start = time.perf_counter()
@@ -582,7 +637,8 @@ def _chat_locked(document_id: UUID, question: str, owner: UUID,
                 break
             p = sent[passage_id]
             # Full source chunk (at most 450 tokens), so a supporting line at its end is visible.
-            citations.append(Citation(passage_id=p["id"], pdf_page=p["pdf_page"], excerpt=p["text"]))
+            citations.append(Citation(passage_id=p["id"], pdf_page=p["pdf_page"], excerpt=p["text"],
+                                      document_id=p.get("document_id")))
         if not citations:
             enough = False
             unverified_citation = True
@@ -592,6 +648,8 @@ def _chat_locked(document_id: UUID, question: str, owner: UUID,
     evidence_status = "unverified" if unverified_citation else match
     citation_payload = [c.model_dump(mode="json") for c in citations]
     signature = question_signature(cache_question)
+    if selected_rows:
+        signature["document_ids"] = [str(item["id"]) for item in selected_rows]
     answer_in, answer_out = _usage_from_provider(usage if isinstance(usage, dict) else {})
     estimate = _estimate_usd(embed_tokens, rerank_tokens, answer_in, answer_out)
     repo.settle_question(

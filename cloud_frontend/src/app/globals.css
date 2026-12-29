@@ -988,6 +988,12 @@ h1,h2,h3 { color:var(--ink); }
 .evidence-citations .full-passage { margin:0; }
 .evidence-citations .full-passage p { padding:12px 0 0; }
 .evidence-citations .full-passage strong { display:block; color:var(--muted); font-size:.75rem; }
+
+.multi-pdf-picker { border:1px solid #dedbd6; background:#fff; padding:18px 20px; margin:18px 0 22px; display:grid; gap:10px; }
+.multi-pdf-picker legend { font-weight:700; color:#382820; padding:0 6px; }
+.multi-pdf-picker p { margin:0 0 4px; color:#6f6a65; }
+.multi-pdf-picker label { display:flex; align-items:center; gap:10px; cursor:pointer; }
+.multi-pdf-picker input { accent-color:#64686c; width:17px; height:17px; }
 .answer-export-actions { display:flex; flex-wrap:wrap; gap:8px; }
 
 /* PagesQ introduction and product story. */

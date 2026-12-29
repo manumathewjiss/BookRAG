@@ -25,6 +25,7 @@ export interface Citation {
   passage_id: string;
   pdf_page: number;
   excerpt: string;
+  document_id?: string | null;
 }
 
 export interface Timings {
@@ -130,5 +131,7 @@ export interface BookragClient {
   prepareQuestion(documentId: string, question: string, language: AnswerLanguage): Promise<QuestionPreview>;
   transcribeQuestion(documentId: string, audio: File, language: AnswerLanguage): Promise<VoiceTranscript>;
   chat(documentId: string, question: string, language?: AnswerLanguage,
+       questionLanguage?: AnswerLanguage, previewToken?: string | null): Promise<Answer>;
+  chatMultiple(documentIds: string[], question: string, language?: AnswerLanguage,
        questionLanguage?: AnswerLanguage, previewToken?: string | null): Promise<Answer>;
 }

@@ -303,6 +303,16 @@ function buildMockClient(): BookragClient {
       savedAnswers.set(cacheKey, clone(next));
       return next;
     },
+    async chatMultiple(documentIds: string[], question: string, language: AnswerLanguage = "en") {
+      if (documentIds.length < 2 || documentIds.length > 5 || documentIds.some((id) => docs.get(id)?.status !== "ready")) {
+        throw new BookragApiError("Select 2–5 ready PDFs.", "invalid_input", 400);
+      }
+      const answer = supportedAnswer();
+      answer.answer_language = language;
+      answer.citations = answer.citations.map((citation, index) => ({ ...citation,
+        document_id: documentIds[index % documentIds.length] }));
+      return answer;
+    },
   };
 }
 

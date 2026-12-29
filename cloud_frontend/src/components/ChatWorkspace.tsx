@@ -23,6 +23,8 @@ export function ChatWorkspace({ documentId }: { documentId: string }) {
   const guard = useApiGuard();
   const userId = session?.user.id || "anon";
   const [doc, setDoc] = useState<Document | null>(null);
+  const [availableDocs, setAvailableDocs] = useState<Document[]>([]);
+  const [selectedIds, setSelectedIds] = useState<string[]>([documentId]);
   const [turns, setTurns] = useState<ChatTurn[] | null>(null);
   const [question, setQuestion] = useState("");
   const [answerLanguage, setAnswerLanguage] = useState<AnswerLanguage>("en");
@@ -131,7 +133,12 @@ export function ChatWorkspace({ documentId }: { documentId: string }) {
 
   useEffect(() => {
     setTurns(loadHistory(userId, documentId));
+    setSelectedIds([documentId]);
   }, [documentId, userId]);
+
+  useEffect(() => {
+    void client.listDocuments().then(setAvailableDocs).catch(() => setAvailableDocs([]));
+  }, [client]);
 
   useEffect(() => {
     setAnswerLanguage(loadAnswerLanguage(userId));
@@ -203,6 +210,7 @@ export function ChatWorkspace({ documentId }: { documentId: string }) {
       id: crypto.randomUUID(),
       question: question.trim(),
       answer_language: answerLanguage,
+      documentIds: [...selectedIds],
       createdAt: new Date().toISOString(),
       status: "pending",
     };
@@ -212,8 +220,9 @@ export function ChatWorkspace({ documentId }: { documentId: string }) {
     setError("");
     const answerStartedAt = performance.now();
     try {
-      const answer = await client.chat(documentId, question.trim(), answerLanguage,
-        questionLanguage, preview?.preview_token ?? null);
+      const answer = selectedIds.length > 1
+        ? await client.chatMultiple(selectedIds, question.trim(), answerLanguage, questionLanguage, preview?.preview_token ?? null)
+        : await client.chat(documentId, question.trim(), answerLanguage, questionLanguage, preview?.preview_token ?? null);
       setTurns((prev) =>
         (prev ?? []).map((item) => (item.id === turn.id ? { ...item, status: "ok" as const, answer, answeredAt: new Date().toISOString(), durationMs: Math.round(performance.now() - answerStartedAt) } : item)),
       );
@@ -239,7 +248,7 @@ export function ChatWorkspace({ documentId }: { documentId: string }) {
         <div>
           <p className="eyebrow"><Link href="/library">Library</Link> <span aria-hidden="true">›</span> {doc?.title || "PDF"}</p>
           <h1>Ask your book</h1>
-          <p>Get an answer grounded in the pages of this PDF.</p>
+          <p>Get an answer grounded in the PDFs you select.</p>
         </div>
         <Link className="ghost" href="/library">View library</Link>
       </div>
@@ -252,7 +261,17 @@ export function ChatWorkspace({ documentId }: { documentId: string }) {
 
       <div className="chat-desk">
         <main className="chat-main">
-          <div className="section-heading"><h2>Ask a question</h2><span>One PDF at a time</span></div>
+          <div className="section-heading"><h2>Ask a question</h2><span>{selectedIds.length} {selectedIds.length === 1 ? "PDF" : "PDFs"} selected</span></div>
+          {availableDocs.some((item) => item.id !== documentId && item.status === "ready") ? <fieldset className="multi-pdf-picker" disabled={busy || recording || transcribing}>
+            <legend>Answer from selected PDFs</legend>
+            <p>Choose up to five PDFs. This book stays selected.</p>
+            <label><input type="checkbox" checked readOnly /> {doc?.title || "This PDF"}</label>
+            {availableDocs.filter((item) => item.id !== documentId && item.status === "ready").map((item) => (
+              <label key={item.id}><input type="checkbox" checked={selectedIds.includes(item.id)}
+                disabled={!selectedIds.includes(item.id) && selectedIds.length >= 5}
+                onChange={(event) => { setSelectedIds((ids) => event.target.checked ? [...ids, item.id] : ids.filter((id) => id !== item.id)); setPreview(null); }} /> {item.title}</label>
+            ))}
+          </fieldset> : null}
           <p className="language-choice-intro">Choose the language for your question and the language you want for the answer.</p>
           <div className="question-language-row">
             <div className="answer-language-picker">

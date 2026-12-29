@@ -232,8 +232,9 @@ class Repository:
         """Purge cache before removing PDF bytes; failure leaves the PDF intact."""
         with self.connection() as conn:
             conn.execute(
-                "delete from saved_answers where owner_id=%s and document_id=%s",
-                (owner, document_id),
+                "delete from saved_answers where owner_id=%s and "
+                "(document_id=%s or jsonb_exists(question_signature->'document_ids', %s))",
+                (owner, document_id, str(document_id)),
             )
 
     def list_saved_answers(self, owner: UUID, document_id: UUID, document_sha256: str, pipeline_version: str):
@@ -294,6 +295,18 @@ class Repository:
                 "select id,chunk_index,pdf_page,text from passages where owner_id=%s and document_id=%s order by chunk_index", (owner, document_id)
             ).fetchall()
 
+    def passages_many(self, sources: list[tuple[UUID, UUID]]):
+        """Return passages only from previously authorized (owner, document) pairs."""
+        if not sources:
+            return []
+        where = " or ".join("(owner_id=%s and document_id=%s)" for _ in sources)
+        params = tuple(value for pair in sources for value in pair)
+        with self.connection() as conn:
+            return conn.execute(
+                f"select id,document_id,chunk_index,pdf_page,text from passages where {where} "
+                "order by document_id,chunk_index", params,
+            ).fetchall()
+
     def passage(self, owner: UUID, document_id: UUID, passage_id: UUID):
         with self.connection() as conn:
             return conn.execute(
@@ -307,6 +320,20 @@ class Repository:
             return conn.execute(
                 "select id,chunk_index,pdf_page,text from passages where owner_id=%s and document_id=%s order by embedding <=> %s::vector, chunk_index limit %s",
                 (owner, document_id, literal, limit),
+            ).fetchall()
+
+    def dense_top_many(self, sources: list[tuple[UUID, UUID]], vector: list[float], limit: int = 30):
+        """Search a selected PDF set, preserving the source of every result."""
+        if not sources:
+            return []
+        where = " or ".join("(owner_id=%s and document_id=%s)" for _ in sources)
+        params = tuple(value for pair in sources for value in pair)
+        literal = "[" + ",".join(str(float(x)) for x in vector) + "]"
+        with self.connection() as conn:
+            return conn.execute(
+                f"select id,document_id,chunk_index,pdf_page,text from passages where {where} "
+                "order by embedding <=> %s::vector,document_id,chunk_index limit %s",
+                (*params, literal, limit),
             ).fetchall()
 
     def claim_job(self):

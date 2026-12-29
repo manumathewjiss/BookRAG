@@ -16,31 +16,34 @@ export function AnswerEvidence({ documentId, turnId }: { documentId: string; tur
   const client = useMemo(() => getClient(getAccessToken), [getAccessToken]);
   const guard = useApiGuard();
   const [doc, setDoc] = useState<Document | null>(null);
+  const [sourceDocs, setSourceDocs] = useState<Record<string, Document>>({});
   const [turn, setTurn] = useState<ChatTurn | null>(null);
   const [selected, setSelected] = useState<Citation | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState("");
   const pdfColumnRef = useRef<HTMLDivElement>(null);
-  const pdfForTextRef = useRef<Promise<import("pdfjs-dist").PDFDocumentProxy> | null>(null);
+  const pdfForTextRef = useRef<Map<string, Promise<import("pdfjs-dist").PDFDocumentProxy>>>(new Map());
 
   async function expandCitation(citation: Citation): Promise<{ text: string; source: "passage" | "page" }> {
+    const sourceId = citation.document_id || documentId;
     try {
-      const full = await client.getPassage(documentId, citation.passage_id);
+      const full = await client.getPassage(sourceId, citation.passage_id);
       if (full.excerpt.trim().length > citation.excerpt.trim().length && !full.excerpt.trim().endsWith("…")) {
         return { text: full.excerpt, source: "passage" };
       }
     } catch {
       // The PDF remains available while an older API deployment is in service.
     }
-    if (!pdfForTextRef.current) {
-      pdfForTextRef.current = (async () => {
+    if (!pdfForTextRef.current.has(sourceId)) {
+      const pending = (async () => {
         const pdfjs = await import("pdfjs-dist");
         pdfjs.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs";
-        const bytes = await client.getPdf(documentId);
+        const bytes = await client.getPdf(sourceId);
         return pdfjs.getDocument({ data: new Uint8Array(bytes).slice() }).promise;
-      })().catch((err) => { pdfForTextRef.current = null; throw err; });
+      })().catch((err) => { pdfForTextRef.current.delete(sourceId); throw err; });
+      pdfForTextRef.current.set(sourceId, pending);
     }
-    const pdf = await pdfForTextRef.current;
+    const pdf = await pdfForTextRef.current.get(sourceId)!;
     const page = await pdf.getPage(citation.pdf_page);
     const content = await page.getTextContent();
     const text = content.items.map((item) => "str" in item ? item.str : "").filter(Boolean).join(" ").trim();
@@ -67,6 +70,16 @@ export function AnswerEvidence({ documentId, turnId }: { documentId: string; tur
     void client.getDocument(documentId).then(setDoc).catch(async (err) => setError(await guard(err)));
   }, [client, documentId, guard]);
 
+  useEffect(() => {
+    const ids = [...new Set(turn?.answer?.citations.map((citation) => citation.document_id || documentId) || [])];
+    if (!ids.length) return;
+    let active = true;
+    void Promise.all(ids.map(async (id) => [id, await client.getDocument(id)] as const))
+      .then((entries) => { if (active) setSourceDocs(Object.fromEntries(entries)); })
+      .catch(async (err) => { if (active) setError(await guard(err)); });
+    return () => { active = false; };
+  }, [client, documentId, guard, turn]);
+
   const back = `/chat/${documentId}`;
   const restrictedSample = false;
   return <div className="page evidence-page">
@@ -91,11 +104,11 @@ export function AnswerEvidence({ documentId, turnId }: { documentId: string; tur
       </section>
       <div className="evidence-workspace">
         <section className="evidence-citations" aria-label="Cited passages">
-          <div className="section-heading"><h2>Cited passages</h2><span>{turn.answer.citations.length} from {doc?.title || "this PDF"}</span></div>
-          <CitationPanel answer={turn.answer} question={turn.question} filename={doc?.filename || "document.pdf"} sampleMode={restrictedSample} selected={selected} onSelect={showCitation} onExpand={restrictedSample ? undefined : expandCitation} />
+          <div className="section-heading"><h2>Cited passages</h2><span>{turn.answer.citations.length} from {new Set(turn.answer.citations.map((citation) => citation.document_id || documentId)).size} PDF(s)</span></div>
+          <CitationPanel answer={turn.answer} question={turn.question} filename={doc?.filename || "document.pdf"} filenames={Object.fromEntries(Object.entries(sourceDocs).map(([id, source]) => [id, source.filename]))} sampleMode={restrictedSample} selected={selected} onSelect={showCitation} onExpand={restrictedSample ? undefined : expandCitation} />
         </section>
         {!restrictedSample ? <div className="evidence-pdf-column" ref={pdfColumnRef}>
-          {selected ? <div className="pdf-panel"><PdfViewer documentId={documentId} filename={doc?.filename || "document.pdf"} page={selected.pdf_page} client={client} large /></div> : <p className="empty">This answer has no cited PDF page to display.</p>}
+          {selected ? <div className="pdf-panel"><PdfViewer key={selected.document_id || documentId} documentId={selected.document_id || documentId} filename={sourceDocs[selected.document_id || documentId]?.filename || doc?.filename || "document.pdf"} page={selected.pdf_page} client={client} large /></div> : <p className="empty">This answer has no cited PDF page to display.</p>}
         </div> : null}
       </div>
     </>}

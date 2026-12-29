@@ -185,7 +185,11 @@ class HostedModels:
         return ordered, int(raw.get("usage", {}).get("total_tokens", 0))
 
     def answer(self, question: str, passages: list[dict], language: AnswerLanguage = "en") -> tuple[dict, dict]:
-        block = "\n\n".join(f"[passage_id={p['id']}; PDF page={p['pdf_page']}]\n{p['text']}" for p in passages)
+        block = "\n\n".join(
+            f"[passage_id={p['id']}; " +
+            (f"PDF={p['document_title']}; " if p.get("document_title") else "") +
+            f"PDF page={p['pdf_page']}]\n{p['text']}" for p in passages
+        )
         language_instruction = (
             "\nWrite the answer text in English, even if the original question is in another language. "
             "Keep names and technical terms accurate. Do not translate or alter passage IDs." if language == "en" else
@@ -193,6 +197,12 @@ class HostedModels:
             "Do not translate or alter passage IDs. The source passages may be in another language; "
             "cite them only when they directly support the answer."
         )
+        if any(p.get("document_title") for p in passages):
+            language_instruction += (
+                "\nThe passages may come from different PDFs. Combine their relevant findings into one answer. "
+                "Name the source when a point comes from only one PDF, and describe disagreements accurately. "
+                "Do not imply that every selected PDF supports a claim."
+            )
         raw = _json_post("https://api.openai.com/v1/responses", self.cfg.openai_api_key, {
             "model": "gpt-6.1-sol", "store": False, "service_tier": "default",
             "reasoning": {"effort": "low"}, "instructions": INSTRUCTIONS + language_instruction,
