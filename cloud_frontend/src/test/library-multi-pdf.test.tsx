@@ -29,6 +29,7 @@ it("passes the selected PDFs from Library to the Ask page", async () => {
   const group = screen.getByRole("region", { name: "Choose PDFs for a question" });
   const askSelected = within(group).getByRole("link", { name: /Ask 2 PDFs/ });
   expect(askSelected).toHaveAttribute("href", "/chat/project?pdfs=project%2Cresume");
+  expect(screen.getAllByRole("link", { name: /Ask \d PDFs?/ })).toHaveLength(1);
   await user.click(screen.getByRole("checkbox", { name: "Project Documentations" }));
-  expect(within(group).getByRole("link", { name: /Ask this PDF/ })).toHaveAttribute("href", "/chat/resume?pdfs=resume");
+  expect(within(group).getByRole("link", { name: /Ask 1 PDF/ })).toHaveAttribute("href", "/chat/resume?pdfs=resume");
 });
